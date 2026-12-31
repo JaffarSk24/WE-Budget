@@ -10,7 +10,7 @@ import { showToast } from '../toast.js';
 import { accountRunning, budgetFlow, frozenAccounts, monthRows, monthSummary, overdueEntries } from '../ledger.js';
 import { addMonthsToMonth, formatDay, formatMonth, formatWeekdayShort, monthOf, todayKey, firstDayOfMonth, lastDayOfMonth } from '../dates.js';
 import { statusButton, reserveButton, toggleDone, toggleReserve, cancelEntry, deleteEntry, entryListItem } from '../actions.js';
-import { openEntryModal, openAllocationModal, openBulkDateModal, openBulkAccountModal, withUndo } from '../modals.js';
+import { askAmountFromNowOn, openEntryModal, openAllocationModal, openBulkDateModal, openBulkAccountModal, withUndo } from '../modals.js';
 import { live } from '../model.js';
 import { categoryLabel } from '../split-editor.js';
 import { tagChips, tagFilterOptions, openBulkTagModal } from '../tag-ui.js';
@@ -57,6 +57,7 @@ let visibleIds = [];
 export function setMonth(month) {
   state.month = month;
   state.checked.clear();
+  state.selectedId = null;
 }
 
 function stat(label, valueEl, sub = null, cls = '') {
@@ -106,7 +107,9 @@ function checkedEntries() {
 function bulk(messageKey, action) {
   const ids = checkedEntries().map(e => e.id);
   if (!ids.length) return;
-  withUndo(t(messageKey, { n: ids.length }), () => action(ids));
+  // Not every ticked row may take the action (income cannot be set aside);
+  // the message tells how many did.
+  withUndo((n) => t(messageKey, { n }), () => action(ids));
 }
 
 function selectionBar() {
@@ -175,7 +178,7 @@ function doneSpoiler(doneRows, columns) {
   const toggle = () => { state.showDone = !state.showDone; rerender(); };
   return h('tr', { class: `done-spoiler ${state.showDone ? 'is-open' : ''}`, onclick: toggle },
     h('td', { colspan: columns },
-      h('div', { class: 'spoiler-inner' },
+      h('button', { type: 'button', class: 'spoiler-inner', 'aria-expanded': state.showDone ? 'true' : 'false' },
         icon(state.showDone ? 'chevron-down' : 'chevron-right'),
         icon('check-circle-2', 'spoiler-check'),
         h('strong', {}, t('done-group', { n: entries.length })),
@@ -277,6 +280,9 @@ export function renderMonth(root) {
   const today = todayKey();
   if (!state.month) state.month = monthOf(today);
   const month = state.month;
+  // An account or a tag that was deleted meanwhile filters nothing.
+  if (state.accountId && !store.find('accounts', state.accountId)) state.accountId = '';
+  if (state.tagId && !store.find('tags', state.tagId)) state.tagId = '';
   const isCurrent = month === monthOf(today);
   const main = root.closest('main');
   const scrollY = main ? main.scrollTop : 0;
@@ -287,14 +293,18 @@ export function renderMonth(root) {
   if (state.accountId) {
     rows = rows.filter(r => r.entry.accountId === state.accountId || r.entry.toAccountId === state.accountId);
   }
-  // A tag that was deleted meanwhile filters nothing.
-  if (state.tagId && !store.find('tags', state.tagId)) state.tagId = '';
   if (state.tagId) rows = rows.filter(r => entryHasTag(r.entry, state.tagId));
   if (!state.showCancelled) rows = rows.filter(r => r.entry.status !== 'cancelled');
   const doneRows = rows.filter(r => r.entry.status === 'done');
   const openRows = rows.filter(r => r.entry.status !== 'done');
   const shownRows = (state.showDone ? doneRows : []).concat(openRows);
+  // The selected row folded away with the done ones (or was deleted): the
+  // row that took its place is next, so Space can go down the list.
+  const place = visibleIds.indexOf(state.selectedId);
   visibleIds = shownRows.map(r => r.entry.id);
+  if (state.selectedId && !visibleIds.includes(state.selectedId)) {
+    state.selectedId = place === -1 ? null : visibleIds[Math.min(place, visibleIds.length - 1)] || null;
+  }
   // Ticks survive edits, but not rows that left the view.
   [...state.checked].forEach(id => { if (!visibleIds.includes(id)) state.checked.delete(id); });
 
@@ -395,11 +405,12 @@ export function renderMonth(root) {
       tagFilter,
       h('label', { class: 'checkbox-row' }, cancelledToggle, h('span', {}, t('show-cancelled'))),
       h('div', { class: 'spacer' }),
-      h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => openAllocationModal() }, icon('split'), t('alloc-open')),
-      h('button', {
-        type: 'button', class: 'btn btn-primary',
-        onclick: () => openEntryModal(null, { date: isCurrent ? today : firstDayOfMonth(month), accountId: state.accountId || null })
-      }, icon('plus'), t('entry-add'))),
+      h('div', { class: 'header-actions' },
+        h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => openAllocationModal() }, icon('split'), t('alloc-open')),
+        h('button', {
+          type: 'button', class: 'btn btn-primary',
+          onclick: () => openEntryModal(null, { date: isCurrent ? today : firstDayOfMonth(month), accountId: state.accountId || null })
+        }, icon('plus'), t('entry-add')))),
     calendarOn() ? calendarBody(month, today) : h('div', { class: 'table-scroll' }, table)
   ));
 
@@ -540,6 +551,7 @@ function inlineAmount(e) {
         if (cents === null || cents < 0) showToast(t('err-amount'), { type: 'error' });
         else if (cents !== e.amount) {
           store.update('entries', e.id, { amount: cents });
+          askAmountFromNowOn(e.id);
           return;
         }
       }
@@ -571,6 +583,8 @@ export function handleMonthKey(e) {
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return false;
   if (calendarOn()) return handleCalendarKey(e);
+  // Enter and Space on a focused button press that button.
+  if ((e.key === 'Enter' || e.key === ' ') && (tag === 'BUTTON' || tag === 'A')) return false;
   const entry = selectedEntry();
   switch (e.key) {
     case 'Escape': if (state.checked.size) { setAll(false); return true; } return false;

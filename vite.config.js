@@ -35,6 +35,8 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request)
       .then(response => {
+        // An error page of the host is not the app: the kept one opens.
+        if (!response.ok) return caches.match('./').then(hit => hit || response);
         const copy = response.clone();
         caches.open(CACHE).then(cache => cache.put('./', copy));
         return response;
@@ -94,7 +96,10 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3010,
       strictPort: true,
-      open: false
+      open: false,
+      // Dependencies may live in node_modules.nosync (kept out of iCloud);
+      // Vite only knows to leave a folder called node_modules alone.
+      watch: { ignored: ['**/node_modules.nosync/**', '**/.*/**'] }
     }
   };
 });

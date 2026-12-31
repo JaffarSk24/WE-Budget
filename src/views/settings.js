@@ -6,7 +6,7 @@ import { decimalOf, languageOptions } from '../i18n/languages.js';
 import { showToast } from '../toast.js';
 import {
   h, clear, icon, refreshIcons, lang, selectEl, accountOptions, moneyInput, confirmDialog,
-  download, pickFile, accountLabel, categoryName, money
+  download, accountLabel, categoryName, money
 } from '../ui.js';
 import { makeCategory, live, hasAnyData } from '../model.js';
 import { isDayKey, todayKey, formatTimestamp, monthOf } from '../dates.js';
@@ -23,6 +23,7 @@ import { tagsSection } from './tags.js';
 import { csvParts, hasSplits } from '../splits.js';
 import { encryptionRows } from './encryption.js';
 import { openJournal } from './journal.js';
+import { openRestoreModal } from './restore.js';
 
 const CURRENCIES = ['EUR', 'USD', 'GBP', 'CZK', 'PLN', 'UAH'];
 
@@ -49,6 +50,13 @@ export function journalRow() {
   return settingRow(t('journal-title'), h('button', {
     type: 'button', class: 'btn btn-secondary journal-open-btn', onclick: () => openJournal()
   }, icon('history'), t('open')), t('journal-hint'));
+}
+
+// The same places.
+export function restoreRow() {
+  return settingRow(t('backup-restore'), h('button', {
+    type: 'button', class: 'btn btn-secondary', onclick: () => openRestoreModal()
+  }, icon('history'), t('restore')), t('backup-restore-hint'));
 }
 
 export function csvCell(value) {
@@ -274,7 +282,7 @@ function categoriesSection(root) {
       });
     }
     const used = live(store.data.entries).some(e => e.categoryId === c.id || (hasSplits(e) && e.splits.some(p => p.categoryId === c.id)))
-      || live(store.data.templates).some(x => x.categoryId === c.id);
+      || ['templates', 'rules', 'debts', 'scenarios'].some(name => live(store.data[name]).some(x => x.categoryId === c.id));
     return h('tr', { class: c.archived ? 'is-archived' : '' },
       h('td', {}, name),
       h('td', {}, t(`type-${c.type}`)),
@@ -290,7 +298,7 @@ function categoriesSection(root) {
         }, icon('trash-2'))));
   });
 
-  const newName = h('input', { type: 'text', placeholder: t('cat-new-placeholder') });
+  const newName = h('input', { type: 'text', placeholder: t('cat-new-placeholder'), 'data-draft': 'category' });
   const newType = selectEl([{ value: 'expense', label: t('type-expense') }, { value: 'income', label: t('type-income') }], 'expense');
   const add = () => {
     if (!newName.value.trim()) return;
@@ -321,7 +329,7 @@ export function renderSettings(root) {
 
   const currency = selectEl(CURRENCIES.map(c => ({ value: c, label: c })), s.currency);
   currency.addEventListener('change', () => store.updateSettings({ currency: currency.value }));
-  const incomeAccount = selectEl(accountOptions({ emptyLabel: t('choose-account') }), s.defaultIncomeAccountId || '');
+  const incomeAccount = selectEl(accountOptions({ emptyLabel: t('choose-account'), keep: s.defaultIncomeAccountId }), s.defaultIncomeAccountId || '');
   incomeAccount.addEventListener('change', () => store.updateSettings({ defaultIncomeAccountId: incomeAccount.value || null }));
   const horizon = selectEl([1, 2, 3, 6, 12].map(n => ({ value: String(n), label: tn('months-n', n) })), String(s.forecastMonths || 3));
   horizon.addEventListener('change', () => { store.updateSettings({ forecastMonths: Number(horizon.value) }); store.generate(); });
@@ -365,21 +373,7 @@ export function renderSettings(root) {
       type: 'button', class: 'btn btn-secondary',
       onclick: () => download(`we-budget-backup-${todayKey()}.json`, JSON.stringify(store.data, null, 1))
     }, icon('download'), t('download')), t('backup-download-hint')),
-    settingRow(t('backup-restore'), h('button', {
-      type: 'button', class: 'btn btn-secondary', onclick: async () => {
-        const file = await pickFile('.json,application/json');
-        if (!file) return;
-        let parsed;
-        try { parsed = JSON.parse(file.text); } catch (e) { showToast(t('err-file'), { type: 'error' }); return; }
-        if (!parsed || !Array.isArray(parsed.entries) || !parsed.settings) { showToast(t('err-file'), { type: 'error' }); return; }
-        const ok = await confirmDialog(t('restore-confirm', { name: file.name, n: parsed.entries.length }), { danger: true, okLabel: t('restore') });
-        if (!ok) return;
-        const snap = store.snapshot();
-        store.replaceAll(parsed, { source: 'restore' });
-        store.generate();
-        showToast(t('toast-restored'), { type: 'success', actionLabel: t('undo'), onAction: () => store.restore(snap) });
-      }
-    }, icon('upload'), t('restore')), t('backup-restore-hint')),
+    restoreRow(),
     journalRow(),
     settingRow(t('export-csv'), h('button', { type: 'button', class: 'btn btn-secondary', onclick: exportCsv }, icon('file-spreadsheet'), t('export')), t('export-csv-hint')),
     isElectron ? settingRow(t('backups-folder'), h('button', {
@@ -393,7 +387,7 @@ export function renderSettings(root) {
         }
         const snap = store.snapshot();
         store.replaceAll(buildDemo(todayKey(), lang()));
-        showToast(t('toast-demo'), { type: 'success', actionLabel: t('undo'), onAction: () => store.restore(snap) });
+        showToast(t('toast-demo'), { type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap) });
       }
     }, icon('sparkles'), t('demo-load-btn')), t('demo-load-hint')),
     settingRow(t('reset-all'), h('button', {
@@ -402,7 +396,7 @@ export function renderSettings(root) {
         if (!ok) return;
         const snap = store.snapshot();
         store.replaceAll({ settings: { language: s.language, theme: s.theme } });
-        showToast(t('toast-reset'), { type: 'success', actionLabel: t('undo'), onAction: () => store.restore(snap) });
+        showToast(t('toast-reset'), { type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap) });
       }
     }, icon('trash-2'), t('reset-all-btn')), t('reset-all-hint'))), 'data'));
 

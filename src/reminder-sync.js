@@ -132,7 +132,12 @@ async function runOnce({ force = false } = {}) {
     } catch (e) {
       // The calendar was deleted in Google Calendar: make a new one.
       if (e.status !== 404 && e.status !== 410) throw e;
-      store.updateSettings({ reminderCalendarId: null });
+      // Unless reminders were switched off on another device: that removes
+      // the calendar too, and must not bring it back from here.
+      const gone = store.settings.reminderCalendarId;
+      await sync.sync('reminders', { upload: false });
+      if (!store.settings.calendarReminders) return setState({ status: 'off', error: null });
+      if (store.settings.reminderCalendarId === gone) store.updateSettings({ reminderCalendarId: null });
       calendarId = await ensureCalendar(cal);
       result = await reconcileCalendar({ cal, calendarId, plan, today, time, timeZone: timeZone(), texts: texts() });
     }

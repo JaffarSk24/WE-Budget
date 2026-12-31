@@ -162,7 +162,7 @@ export function openBulkTagModal(ids, mode = 'add') {
             (e) => ({ tagIds: mode === 'add' ? withTag(e.tagIds, tagId) : withoutTag(e.tagIds, tagId) }),
             { skip: (e) => (mode === 'add') === (e.tagIds || []).includes(tagId) });
           showToast(t(mode === 'add' ? 'toast-bulk-tag-added' : 'toast-bulk-tag-removed', { n: changed }), {
-            type: 'success', actionLabel: t('undo'), onAction: () => store.restore(snap)
+            type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap)
           });
           m.close();
           return true;

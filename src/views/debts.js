@@ -8,7 +8,7 @@ import { store } from '../store.js';
 import { t, tn } from '../i18n.js';
 import { decimalOf, localeOf } from '../i18n/languages.js';
 import { h, clear, icon, money, refreshIcons, lang, emptyState, field, moneyInput, selectEl, accountOptions, categoryOptions, openModal, accountLabel, badge } from '../ui.js';
-import { debtOutlook, nextPaymentMonth, payoffPlan, planDebts } from '../debts.js';
+import { debtOutlook, nextPaymentMonth, withCheckpoint, payoffPlan, planDebts } from '../debts.js';
 import { firstDayOfMonth, formatDate, formatMonth, formatMonthInText, isDayKey, monthOf, todayKey } from '../dates.js';
 import { live, makeDebt, makeTemplate } from '../model.js';
 import { showToast } from '../toast.js';
@@ -35,7 +35,7 @@ function templateOptions(debt, kind) {
   const type = kind === 'owed' ? 'income' : 'expense';
   const taken = new Set(live(store.data.debts).filter(d => !debt || d.id !== debt.id).map(d => d.templateId).filter(Boolean));
   return [{ value: '', label: t('debt-no-template') }].concat(live(store.data.templates)
-    .filter(x => x.type === type && x.active !== false && !x.goalId && !taken.has(x.id))
+    .filter(x => x.type === type && (x.active !== false || (debt && x.id === debt.templateId)) && !x.goalId && !taken.has(x.id))
     .sort((a, b) => a.title.localeCompare(b.title, lang()))
     .map(x => ({ value: x.id, label: `${x.title}, ${money(x.amount)}` })));
 }
@@ -58,7 +58,7 @@ export function openDebtModal(debt = null) {
   const rate = h('input', { type: 'text', inputmode: 'decimal', value: src.rate ? String(src.rate).replace('.', decimalOf(lang())) : '', placeholder: '0' });
   const payment = moneyInput({ value: src.payment || null });
   const day = h('input', { type: 'number', min: '1', max: '31', step: '1', value: String(src.paymentDay || 1) });
-  const account = selectEl(accountOptions({ emptyLabel: t('choose-account') }), src.accountId || '');
+  const account = selectEl(accountOptions({ emptyLabel: t('choose-account'), keep: src.accountId }), src.accountId || '');
   const category = h('select');
   const template = h('select');
   const note = h('textarea', { rows: 2, placeholder: t('note-placeholder') }, src.note || '');
@@ -72,7 +72,7 @@ export function openDebtModal(debt = null) {
     accountField.querySelector('label').textContent = kind === 'owed' ? t('debt-account-owed') : t('debt-account');
     clear(category);
     const catId = src.kind === kind ? src.categoryId : null;
-    categoryOptions(paymentType({ kind }), { emptyLabel: t('no-category') })
+    categoryOptions(paymentType({ kind }), { emptyLabel: t('no-category'), keep: catId })
       .forEach(o => category.appendChild(h('option', { value: o.value, selected: o.value === (catId || '') }, o.label)));
     clear(template);
     const tplId = src.kind === kind ? src.templateId : null;
@@ -164,7 +164,7 @@ export function openBalanceModal(debt) {
           const cents = amount.readCents();
           if (cents === null || cents < 0) { showToast(t('err-amount'), { type: 'error' }); return false; }
           if (!isDayKey(date.value)) { showToast(t('err-date'), { type: 'error' }); return false; }
-          withUndo(t('toast-debt-balance'), () => store.update('debts', debt.id, { balance: cents, balanceDate: date.value }));
+          withUndo(t('toast-debt-balance'), () => store.update('debts', debt.id, withCheckpoint(debt, cents, date.value)));
           m.close();
           return true;
         }
@@ -325,17 +325,19 @@ function plannerCard(today) {
     plannerExtra = v;
     draw();
   });
+  const hintText = () => t(plannerStrategy === 'snowball' ? 'planner-snowball-hint' : 'planner-avalanche-hint');
   const strategy = segmented([
     { value: 'avalanche', label: t('planner-avalanche') },
     { value: 'snowball', label: t('planner-snowball') }
-  ], plannerStrategy, (v) => { plannerStrategy = v; draw(); });
+  ], plannerStrategy, (v) => { plannerStrategy = v; hint.textContent = hintText(); draw(); });
+  const hint = h('div', { class: 'field-hint' }, hintText());
   draw();
   return h('div', { class: 'card planner-card' },
     h('div', { class: 'card-title-row' }, icon('calculator'), h('h3', {}, t('planner-title'))),
     h('p', { class: 'field-hint' }, t('planner-intro')),
     h('div', { class: 'planner-controls' },
       field(t('planner-extra'), extra),
-      field(t('planner-strategy'), strategy, t(plannerStrategy === 'snowball' ? 'planner-snowball-hint' : 'planner-avalanche-hint'))),
+      field(t('planner-strategy'), h('div', {}, strategy, hint))),
     result);
 }
 

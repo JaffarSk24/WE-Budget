@@ -81,6 +81,17 @@ export async function renewAccess() {
   }
 }
 
+// The phone's "Send" button: renews access first when its hour is over (the
+// tap may open Google's window), then syncs both ways.
+export async function sendChanges() {
+  if (sync.state.status === 'renew' && !(await renewAccess())) return false;
+  const result = await sync.sync('manual');
+  if (result.ok) showToast(t('phone-sent'), { type: 'success' });
+  else if (result.error === 'locked') promptUnlock();
+  else showToast(syncStatusText(), { type: 'error' });
+  return result.ok;
+}
+
 export async function cancelSignIn() {
   if (window.weCloud) await window.weCloud.cancelLogin();
   sync.setState({ signingIn: false });
@@ -124,6 +135,7 @@ export function initSyncStatus(el) {
     clear(el);
     el.hidden = !text;
     if (!text) return;
+    el.title = text;
     el.className = `sync-status sync-${sync.state.status}`;
     el.append(icon(STATUS_ICON[sync.state.status] || 'cloud'), h('span', {}, text));
     refreshIcons();

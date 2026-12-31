@@ -16,6 +16,7 @@ export const helpEs = {
   'help-hint-close': 'No volver a mostrar',
   'help-phone-row-hint': 'Qué puede hacer la app y cómo usarla',
   'help-tab-today': 'Hoy',
+  'help-tab-month': 'Mes',
   'help-tab-accounts': 'Cuentas',
   'help-tab-more': 'Más',
 
@@ -207,7 +208,7 @@ Las reglas se comprueban de arriba abajo y gana la primera que encaja; Subir y B
 3. Revisa cada fila: Coincide con el plan, Ya registrado, Nuevo u Omitir. Puedes cambiar la acción, asociar una fila a otro pago o ponerle categoría.
 4. Pulsa Aplicar.
 
-Un pago previsto del mismo importe dentro de 5 días (10% para importes aproximados) se marca como realizado con el importe y la fecha del banco. Importar dos veces el mismo archivo no añade nada, y un clic deshace toda la importación. Si el archivo tiene una columna de saldo, la app la compara con el suyo.`,
+Un pago previsto del mismo importe dentro de 5 días (10% para importes aproximados) se marca como realizado con el importe y la fecha del banco. Importar dos veces el mismo archivo no añade nada, y un clic deshace toda la importación. Si el archivo tiene una columna de saldo, la app la compara con el suyo. Las líneas que no se han podido leer aparecen en una lista con el motivo.`,
 
   'help-reconcile-title': 'Conciliar con el banco',
   'help-reconcile-short': 'Escribe lo que muestra el banco y ve la diferencia',
@@ -281,7 +282,7 @@ La tarjeta Patrimonio neto de la analítica muestra el total, el cambio en el pe
 
 En la pantalla Recurrentes pulsa Pago recurrente. Indica el importe, la cuenta, la categoría, el día del mes y cada cuánto se repite. Para importes que varían, marca El importe es aproximado, pedir el exacto al marcarlo como realizado.
 
-Al editar uno, Aplicar los cambios a los movimientos futuros actualiza lo que está por venir. Los movimientos pasados y realizados nunca cambian. Cuántos meses abarca el plan se fija en Configuración, Contabilidad, Horizonte del plan.`,
+Al editar uno, Aplicar los cambios a los movimientos futuros actualiza lo que está por venir. Los movimientos pasados y realizados nunca cambian. Cuántos meses abarca el plan se fija en Configuración, Contabilidad, Horizonte del plan. Si cambias el importe de un solo pago, la app pregunta si cambiar solo ese o también todos los siguientes.`,
 
   'help-every-n-months-title': 'Cada varios meses',
   'help-every-n-months-short': 'Un pago cada 2, 3 o 6 meses, con filas a cero entre medias',
@@ -462,8 +463,10 @@ Importante: una contraseña olvidada no se puede recuperar. Nadie podrá abrir y
 En Configuración, Datos:
 
 - Copia de seguridad, Descargar: todo el presupuesto en un archivo;
-- Restaurar una copia: sustituir el presupuesto por un archivo (antes se guarda una copia, y la restauración se puede deshacer);
+- Restaurar una copia: elegir una copia por fecha de este dispositivo o de Google Drive, o un archivo (la restauración se puede deshacer);
 - Copias automáticas, Abrir: abrir la carpeta con las copias diarias.
+
+Con la sincronización activada, Google Drive también guarda copias de los últimos 14 días en que enviaste cambios. Están también en el teléfono, en la pestaña «Más».
 
 Una restauración es un cambio como cualquier otro y llega a tus otros dispositivos con la sincronización.`,
 
@@ -498,7 +501,7 @@ Cuando termines, Eliminar todo en la misma sección te deja empezar de cero.`,
 2. Toca Compartir y luego Añadir a pantalla de inicio (Chrome: el menú y luego Añadir a pantalla de inicio).
 3. Abre WE Budget desde la pantalla de inicio e inicia sesión con la misma cuenta de Google que en el ordenador.
 
-El plan, los pagos recurrentes y las cuentas se editan en el ordenador. El presupuesto se queda en el teléfono y funciona sin conexión.`,
+La pestaña «Mes» muestra todo el plan por días y allí también puedes añadir un pago. Mientras los cambios no lleguen a la nube, arriba se ve el botón «Enviar». Los pagos recurrentes y las cuentas se editan en el ordenador. El presupuesto se queda en el teléfono y funciona sin conexión.`,
 
   'help-reminders-title': 'Recordatorios en Google Calendar',
   'help-reminders-short': 'Un recordatorio de los pagos sin marcar llega a tu teléfono',

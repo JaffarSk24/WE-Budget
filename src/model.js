@@ -166,7 +166,7 @@ export function makeEntry(f = {}) {
     // of the bank row, so importing the same statement again finds it.
     importKey: f.importKey || null,
     // On a transfer: the payment it moved money into an envelope for, when
-    // that payment was set aside right in its row (see Store.fund).
+    // that payment was set aside right in its row (see Store.syncFunding).
     fundingFor: f.fundingFor || null,
     // The loan or debt this payment pays off (or the money that came back).
     debtId: f.debtId || null,
@@ -237,6 +237,8 @@ export function makeDebt(f = {}) {
     original,
     balance: f.balance === undefined || f.balance === null ? original : cents(f.balance),
     balanceDate: f.balanceDate || null,
+    // Balances known before the last one, [{ date, balance }].
+    checkpoints: Array.isArray(f.checkpoints) ? f.checkpoints.map(c => ({ ...c })) : [],
     rate: Math.max(0, Number(f.rate) || 0),
     payment: cents(f.payment),
     paymentDay: Math.min(31, Math.max(1, Number(f.paymentDay) || 1)),

@@ -32,7 +32,7 @@ export async function markDone(entry) {
   } else {
     const name = entry.title || t('untitled');
     showToast(moved ? t('toast-done-moved', { name, date: formatDay(today, lang()) }) : t('toast-done', { name }), {
-      type: 'success', actionLabel: t('undo'), onAction: () => store.restore(snap)
+      type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap)
     });
   }
 }

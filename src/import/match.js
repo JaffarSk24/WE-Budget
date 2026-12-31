@@ -107,7 +107,9 @@ export function matchStatement(data, accountId, rows, today = null) {
     if (!e || entriesTaken.has(e.id)) return;
     rowsTaken.add(i);
     entriesTaken.add(e.id);
-    Object.assign(p, { action: 'recorded', entryId: e.id });
+    // The payment went back to the plan since: the row settles it again.
+    const open = e.status === 'planned' || e.status === 'reserved';
+    Object.assign(p, { action: open ? 'match' : 'recorded', entryId: e.id });
   });
 
   // 2. Payments already marked done by hand: same amount, a day or two

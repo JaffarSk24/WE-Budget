@@ -41,7 +41,7 @@ export function openBalancesModal({ focusAccountId = null } = {}) {
     return;
   }
   const today = todayKey();
-  const date = h('input', { type: 'date', value: today });
+  const date = h('input', { type: 'date', value: today, 'aria-label': t('balances-date') });
   const pending = h('div', { class: 'balances-pending' });
   const tbody = h('tbody');
   const totalEl = h('div', { class: 'balances-total' });
@@ -81,6 +81,7 @@ export function openBalancesModal({ focusAccountId = null } = {}) {
       }
       f.computed = computed;
       f.input.placeholder = money(computed);
+      f.input.setAttribute('aria-label', `${t('balances-col-bank')}: ${account.name}`);
       tbody.appendChild(h('tr', { class: `balances-${kind} ${account.id === focusAccountId ? 'is-focus' : ''}` },
         h('td', {}, kind === 'own' || kind === 'child' ? h('span', { class: 'tree-mark' }, '└ ') : null, account.name,
           kind === 'own' ? [' ', badge(t('account-main'), 'badge-main')] : null),
@@ -165,7 +166,7 @@ export function openBalancesModal({ focusAccountId = null } = {}) {
           showToast(result.adjusted
             ? t('toast-balances', { n: result.checked, amount: money(result.total, { signed: true }) })
             : t('toast-balances-match', { n: result.checked }), {
-            type: 'success', duration: 8000, actionLabel: t('undo'), onAction: () => store.restore(snap)
+            type: 'success', duration: 8000, actionLabel: t('undo'), onAction: store.undoSince(snap)
           });
           m.close();
           return true;

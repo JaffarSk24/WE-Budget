@@ -72,7 +72,7 @@ export function detectHeaderRow(rows) {
 
 // ---------- column layouts ----------
 
-export const MAPPING_FIELDS = ['date', 'amount', 'debit', 'credit', 'fee', 'description', 'counterparty', 'note', 'balance', 'state'];
+export const MAPPING_FIELDS = ['date', 'amount', 'debit', 'credit', 'fee', 'description', 'counterparty', 'note', 'balance', 'state', 'direction'];
 
 // Header names seen in public statement layouts, compared without case and
 // diacritics. The first name found wins, so the more specific come first.
@@ -86,7 +86,8 @@ const NAMES = {
   counterparty: ['counterparty', 'payee', 'beneficiary', 'recipient', 'protistrana', 'nazov protiuctu', 'nazev protiuctu', 'protiucet nazov', 'nazov uctu protistrany'],
   note: ['note', 'notes', 'reference', 'message', 'poznamka', 'sprava pre prijemcu', 'zprava pro prijemce', 'informacia pre prijemcu'],
   balance: ['balance', 'running balance', 'zostatok', 'zustatek', 'saldo'],
-  state: ['state', 'status', 'stav']
+  state: ['state', 'status', 'stav'],
+  direction: ['debet kredit', 'debet/kredit', 'debit/credit', 'debit credit', 'credit/debit', 'd/k', 'k/d', 'dc', 'cd', 'typ pohybu', 'smer', 'smer platby', 'soll/haben']
 };
 
 function findColumn(header, names, taken) {
@@ -140,6 +141,7 @@ export function detectPreset(header) {
   take('note', NAMES.note);
   take('balance', NAMES.balance);
   take('state', NAMES.state);
+  take('direction', NAMES.direction);
   if (mapping.amount === -1 && mapping.debit !== -1 && mapping.credit !== -1) return { preset: 'debitCredit', mapping };
   if (mapping.amount !== -1) return { preset: 'signed', mapping };
   return { preset: 'custom', mapping };
@@ -242,8 +244,9 @@ export function parseBankAmount(value) {
     s = s.slice(1, -1);
   }
   s = s.replace(/\u2212/g, '-').replace(/[\s'\u00a0\u202f]/g, '');
-  // Currency codes and symbols around the number.
-  s = s.replace(/^[^\d+\-.,]+/, '').replace(/[^\d.,+-]+$/, '');
+  // Currency codes and symbols around the number, also after the sign
+  // ('-€12.50', '-EUR 12.50').
+  s = s.replace(/^([+-])[^\d+\-.,]+/, '$1').replace(/^[^\d+\-.,]+/, '').replace(/[^\d.,+-]+$/, '');
   if (/^\d[\d.,]*-$/.test(s)) {
     negative = true;
     s = s.slice(0, -1);
@@ -254,24 +257,38 @@ export function parseBankAmount(value) {
   return negative ? -Math.abs(cents) : cents;
 }
 
+// Some banks write every amount without a sign and say in a column of its
+// own which way the money went. Returns -1, 1 or null.
+const OUT_WORDS = ['debet', 'debit', 'dbit', 'd', 'dr', 'soll', 's', 'vydaj', 'vydavok', 'odchozi', 'odchadzajuca', 'odchadzajuce'];
+const IN_WORDS = ['kredit', 'credit', 'crdt', 'k', 'c', 'cr', 'haben', 'h', 'prijem', 'prichozi', 'prichadzajuca', 'prichadzajuce'];
+export function bankDirection(value) {
+  const s = normalizeText(value);
+  return OUT_WORDS.includes(s) ? -1 : IN_WORDS.includes(s) ? 1 : null;
+}
+
 // ---------- rows ----------
 
 const cell = (row, i) => (i === undefined || i === -1 ? '' : String(row[i] ?? '').trim());
 
 // Turns the table under the header into bank rows. Rows without a date or
 // an amount, zero amounts and (with a state column) unfinished payments are
-// left out and counted. A fee is taken off the amount: Revolut lists a
-// card payment of -10.00 with a fee of 0.50 as one -10.50 on the account.
+// left out; `skipped` lists each with its line and the reason, so nothing
+// disappears silently. A fee is taken off the amount: Revolut lists a card
+// payment of -10.00 with a fee of 0.50 as one -10.50 on the account.
 export function normalizeRows(table, headerIndex, mapping, { dateOrder = 'dmy' } = {}) {
   const rows = [];
-  let invalid = 0;
-  let pending = 0;
+  const skipped = [];
   table.slice(headerIndex + 1).forEach((row, i) => {
+    // `value`: what the column in question holds.
+    const skip = (reason, value) => skipped.push({
+      line: headerIndex + 2 + i, reason, value: value || '',
+      text: row.map(c => String(c ?? '').trim()).filter(Boolean).join(' · ')
+    });
     if (!row.some(c => String(c).trim())) return;
     if (mapping.state !== -1) {
       const state = normalizeText(cell(row, mapping.state));
       if (state && !['completed', 'booked', 'zauctovane', 'zauctovano', 'done', 'settled'].includes(state)) {
-        pending++;
+        skip('state', cell(row, mapping.state));
         return;
       }
     }
@@ -279,6 +296,8 @@ export function normalizeRows(table, headerIndex, mapping, { dateOrder = 'dmy' }
     let amount = null;
     if (mapping.amount !== -1) {
       amount = parseBankAmount(cell(row, mapping.amount));
+      const direction = amount > 0 ? bankDirection(cell(row, mapping.direction)) : null;
+      if (direction) amount *= direction;
     } else {
       const debit = parseBankAmount(cell(row, mapping.debit));
       const credit = parseBankAmount(cell(row, mapping.credit));
@@ -286,11 +305,9 @@ export function normalizeRows(table, headerIndex, mapping, { dateOrder = 'dmy' }
     }
     const fee = parseBankAmount(cell(row, mapping.fee));
     if (amount !== null && fee) amount -= Math.abs(fee);
-    if (!date || amount === null) {
-      invalid++;
-      return;
-    }
-    if (amount === 0) return;
+    if (!date) return skip('date', cell(row, mapping.date));
+    if (amount === null) return skip('amount', mapping.amount !== -1 ? cell(row, mapping.amount) : '');
+    if (amount === 0) return skip('zero');
     const description = cell(row, mapping.description);
     const counterparty = cell(row, mapping.counterparty);
     rows.push({
@@ -304,7 +321,7 @@ export function normalizeRows(table, headerIndex, mapping, { dateOrder = 'dmy' }
       balance: mapping.balance === -1 ? null : parseBankAmount(cell(row, mapping.balance))
     });
   });
-  return { rows, invalid, pending };
+  return { rows, skipped };
 }
 
 // The balance after the statement's last payment. Statements come newest
@@ -361,7 +378,7 @@ export function readStatement(text, { mapping = null, dateOrder = null } = {}) {
   const dates = table.slice(headerIndex + 1).map(r => cell(r, used.date));
   const detectedOrder = detectDateOrder(dates);
   const order = dateOrder || (detectedOrder === 'ambiguous' ? 'dmy' : detectedOrder);
-  const result = mappingComplete(used) ? normalizeRows(table, headerIndex, used, { dateOrder: order }) : { rows: [], invalid: 0, pending: 0 };
+  const result = mappingComplete(used) ? normalizeRows(table, headerIndex, used, { dateOrder: order }) : { rows: [], skipped: [] };
   return {
     delimiter, table, headerIndex, header, preset: mapping ? 'saved' : detected.preset,
     mapping: used, dateOrder: order, dateAmbiguous: detectedOrder === 'ambiguous', ...result

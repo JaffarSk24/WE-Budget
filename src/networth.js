@@ -5,7 +5,7 @@
 
 import { live } from './model.js';
 import { accountSummaries } from './ledger.js';
-import { debtState } from './debts.js';
+import { debtCheckpoint, debtState } from './debts.js';
 import { addDays, addMonthsToMonth, firstDayOfMonth, lastDayOfMonth, monthOf } from './dates.js';
 
 export const NET_WORTH_GROUPS = ['accounts', 'assets', 'owedToMe', 'debts'];
@@ -48,11 +48,11 @@ export function transitHeld(data, day) {
   }, 0);
 }
 
-// A debt is known from its checkpoint (balanceDate) on: before that day it
+// A debt is known from its first checkpoint on: before that day it
 // was not taken yet, or nothing is known about it. Archived debts are left
 // out like archived goals.
 function debtCounts(debt, day) {
-  return !debt.archived && (!debt.balanceDate || debt.balanceDate <= day);
+  return !debt.archived && Boolean(debtCheckpoint(debt, day));
 }
 
 // Net worth at the end of `day`. Every account counts once with its own

@@ -1,22 +1,24 @@
 // The phone app. What the phone is for: payments of today and overdue ones,
 // marking them, a quick expense, what is free on the accounts, reminders.
-// Planning, recurring payments and accounts are edited on the computer.
+// The month tab shows the whole plan. Recurring payments and accounts are
+// edited on the computer.
 
 import { store } from '../store.js';
-import { t, translatePage, whenLanguageLoaded, flow } from '../i18n.js';
+import { t, tn, translatePage, whenLanguageLoaded, flow } from '../i18n.js';
 import { languageOptions } from '../i18n/languages.js';
 import { h, clear, icon, money, refreshIcons, lang, accountLabel } from '../ui.js';
-import { accountSummaries, budgetAlerts, entriesOn, grandTotals, overdueEntries, runway, upcomingEntries } from '../ledger.js';
-import { addDays, formatDay, formatDayLong, isDayKey, todayKey } from '../dates.js';
+import { accountSummaries, budgetAlerts, compareEntries, entriesOn, grandTotals, monthSummary, overdueEntries, runway, upcomingEntries } from '../ledger.js';
+import { addDays, addMonthsToMonth, firstDayOfMonth, formatDay, formatDayLong, formatMonth, isDayKey, lastDayOfMonth, monthOf, todayKey } from '../dates.js';
 import { statusButton, reserveButton } from '../actions.js';
 import { openEntryModal, openQuickEntry } from '../modals.js';
 import { live, hasAnyData } from '../model.js';
-import { sync, syncStatusText, signIn, renewAccess, initSyncBanner } from '../cloud.js';
-import { syncSection, remindersSection, quickLinkSection, section, settingRow, journalRow } from './settings.js';
+import { sync, syncStatusText, signIn, renewAccess, initSyncBanner, sendChanges } from '../cloud.js';
+import { syncSection, remindersSection, quickLinkSection, section, settingRow, journalRow, restoreRow } from './settings.js';
 import { alertRows, runwayHint, runwayText } from '../insights.js';
 import { buildDemo } from '../demo.js';
 import { selectEl } from '../ui.js';
 import { openSearch } from './search.js';
+import { initLoadErrorBanner } from './restore.js';
 import { debtBar } from './debts.js';
 import { debtState } from '../debts.js';
 import { tagChips } from '../tag-ui.js';
@@ -25,12 +27,16 @@ import { helpHint, openHelpModal, runPhoneAction } from './help.js';
 
 const TABS = [
   { id: 'today', icon: 'calendar-check', label: 'today-title' },
+  { id: 'month', icon: 'calendar-days', label: 'nav-month' },
   { id: 'accounts', icon: 'wallet', label: 'phone-tab-accounts' },
   { id: 'more', icon: 'settings', label: 'phone-tab-more' }
 ];
 
 let tab = 'today';
 let focusDay = null;
+// The month tab: which month, and whether its settled payments are unfolded.
+let month = null;
+let showSettled = false;
 let parts = null;
 
 // Phone layout: the web app on a narrow screen.
@@ -44,6 +50,20 @@ function readHash() {
     focusDay = m[1];
     tab = 'today';
   }
+}
+
+// Changes made here that the other devices cannot see yet. The phone sends
+// them when the app is left, but not without a connection or once Google's
+// hour of access is over, so there is a button.
+function unsentBar() {
+  const st = sync.state;
+  const text = { idle: 'phone-unsent', syncing: 'phone-unsent', offline: 'phone-unsent-offline', renew: 'phone-unsent-renew', error: 'phone-unsent' }[st.status];
+  if (!st.pending || !sync.loggedIn || !text) return null;
+  const busy = st.status === 'syncing' || st.signingIn;
+  return h('div', { class: 'phone-unsent', role: 'status' },
+    h('span', {}, t(text)),
+    h('button', { type: 'button', class: 'btn btn-primary btn-sm', disabled: Boolean(busy), onclick: () => sendChanges() },
+      icon(busy ? 'loader' : 'upload'), t(busy ? 'sync-syncing' : 'phone-send')));
 }
 
 function syncChip() {
@@ -129,6 +149,54 @@ function todayTab() {
   return parts;
 }
 
+// The whole month: its totals and every payment by day. Settled payments are
+// folded away, like in the table on the computer.
+function monthTab() {
+  const today = todayKey();
+  if (!month) month = monthOf(today);
+  const s = monthSummary(store.data, month);
+  const go = (to) => { month = to; showSettled = false; render(); window.scrollTo(0, 0); };
+  const step = (n, name, key) => h('button', {
+    type: 'button', class: 'btn btn-secondary btn-icon-only', title: t(key), 'aria-label': t(key), onclick: () => go(addMonthsToMonth(month, n))
+  }, icon(name));
+  const line = (label, value, note, cls = '') => h('div', { class: 'phone-acc-row' },
+    h('div', { class: 'phone-acc-name' }, label, note ? h('span', { class: 'phone-acc-meta' }, note) : null),
+    h('div', { class: `phone-acc-free money ${cls}` }, money(value)));
+  const isCurrent = month === monthOf(today);
+
+  const entries = entriesBetween(firstDayOfMonth(month), lastDayOfMonth(month));
+  const settled = entries.filter(e => e.status === 'done');
+  const shown = showSettled ? entries : entries.filter(e => e.status !== 'done');
+  const days = [...new Set(shown.map(e => e.date))];
+
+  return [
+    h('section', { class: 'phone-card phone-month' },
+      h('div', { class: 'phone-month-nav' }, step(-1, 'chevron-left', 'prev-month'), h('h2', {}, formatMonth(month, lang())), step(1, 'chevron-right', 'next-month')),
+      isCurrent ? null : h('button', { type: 'button', class: 'btn btn-secondary btn-sm phone-wide', onclick: () => go(monthOf(today)) }, t('this-month')),
+      line(t('sum-income'), s.income, t('sum-done', { amount: money(s.incomeDone) }), 'positive'),
+      line(t('sum-expense'), s.expense, t('sum-done', { amount: money(s.expenseDone) })),
+      line(t('sum-closing'), s.closing, s.openCount ? tn('open-count', s.openCount) : null, s.closing < 0 ? 'negative' : ''),
+      h('button', {
+        type: 'button', class: 'btn btn-secondary phone-wide phone-month-add',
+        onclick: () => openEntryModal(null, { date: isCurrent ? today : firstDayOfMonth(month) })
+      }, icon('plus'), t('phone-plan-add'))),
+    settled.length ? h('button', {
+      type: 'button', class: 'btn btn-secondary phone-wide', 'aria-expanded': showSettled ? 'true' : 'false',
+      onclick: () => { showSettled = !showSettled; render(); }
+    }, icon(showSettled ? 'chevron-down' : 'chevron-right'), t('phone-month-settled', { n: settled.length })) : null,
+    ...days.map(day => h('section', { class: `phone-card phone-day ${day === today ? 'is-focus' : ''}` },
+      h('div', { class: 'phone-card-title' }, h('h2', {}, formatDayLong(day, lang()))),
+      h('div', { class: 'phone-list' }, shown.filter(e => e.date === day).map(e => phoneEntry(e, { showDate: false }))))),
+    entries.length ? null : h('p', { class: 'muted small phone-note' }, t('month-empty'))
+  ];
+}
+
+function entriesBetween(from, to) {
+  return live(store.data.entries)
+    .filter(e => e.date >= from && e.date <= to && e.status !== 'cancelled')
+    .sort(compareEntries);
+}
+
 function accountsTab() {
   const accounts = live(store.data.accounts).filter(a => !a.archived);
   if (!accounts.length) return [h('p', { class: 'muted' }, t('no-accounts-yet'))];
@@ -207,7 +275,7 @@ function moreTab() {
     section(t('settings-look'), 'palette',
       settingRow(t('settings-language'), language),
       settingRow(t('settings-theme'), theme)),
-    section(t('settings-data'), 'database', journalRow()),
+    section(t('settings-data'), 'database', restoreRow(), journalRow()),
     h('p', { class: 'muted small phone-note' }, t('phone-desktop-note')),
     h('p', { class: 'muted small phone-note' },
       'WE Budget ', typeof __APP_VERSION__ !== 'undefined' ? 'v' + __APP_VERSION__ : '', ' · ',
@@ -228,7 +296,7 @@ function welcome() {
       onclick: () => store.replaceAll(buildDemo(todayKey(), lang()))
     }, icon('sparkles'), t('phone-welcome-demo')),
     h('p', { class: 'muted small' }, t('phone-welcome-note')),
-    h('p', { class: 'muted small' }, t('phone-install-hint')))];
+    h('p', { class: 'muted small' }, t(/android/i.test(navigator.userAgent) ? 'phone-install-hint-android' : 'phone-install-hint')))];
 }
 
 function render() {
@@ -236,10 +304,13 @@ function render() {
   whenLanguageLoaded(render);
   const empty = !hasAnyData(store.data);
   clear(parts.chip);
-  const chip = empty ? null : syncChip();
+  clear(parts.unsent);
+  const unsent = empty ? null : unsentBar();
+  if (unsent) parts.unsent.appendChild(unsent);
+  const chip = empty || unsent ? null : syncChip();
   if (chip) parts.chip.appendChild(chip);
   clear(parts.main);
-  const content = empty ? welcome() : tab === 'accounts' ? accountsTab() : tab === 'more' ? moreTab() : todayTab();
+  const content = empty ? welcome() : tab === 'month' ? monthTab() : tab === 'accounts' ? accountsTab() : tab === 'more' ? moreTab() : todayTab();
   content.filter(Boolean).forEach(el => parts.main.appendChild(el));
   parts.fab.hidden = empty || tab === 'more';
   parts.search.hidden = empty;
@@ -257,6 +328,8 @@ export function initPhone(root) {
   document.body.classList.add('is-phone');
   readHash();
   const chip = h('div', { class: 'phone-chip' });
+  const unsent = h('div');
+  const loadError = h('div', { class: 'sync-banner load-error-banner', role: 'alert', hidden: true });
   const banner = h('div', { class: 'sync-banner', role: 'alert', hidden: true });
   const main = h('div', { class: 'phone-main' });
   const search = h('button', {
@@ -266,15 +339,18 @@ export function initPhone(root) {
   const fab = h('button', { type: 'button', class: 'phone-fab', 'aria-label': t('quick-add'), onclick: () => openQuickEntry() }, icon('plus'));
   const tabs = h('nav', { class: 'phone-tabs' }, TABS.map(x => h('button', {
     type: 'button', 'data-tab': x.id,
-    onclick: () => { tab = x.id; focusDay = null; if (window.location.hash) history.replaceState(null, '', window.location.pathname); render(); window.scrollTo(0, 0); }
+    onclick: () => { tab = x.id; focusDay = null; month = null; showSettled = false; if (window.location.hash) history.replaceState(null, '', window.location.pathname); render(); window.scrollTo(0, 0); }
   }, icon(x.icon), h('span', { 'data-i18n': x.label }, t(x.label)))));
   root.append(
     h('header', { class: 'phone-top' },
-      h('div', { class: 'phone-brand' }, h('img', { src: './white-eagles-logo-white.webp', alt: '', width: 22, height: 22 }), h('span', {}, 'WE Budget')),
-      h('div', { class: 'phone-top-actions' }, chip, search)),
-    banner, main, fab, tabs);
+      h('div', { class: 'phone-top-row' },
+        h('div', { class: 'phone-brand' }, h('img', { src: './white-eagles-logo-white.webp', alt: '', width: 22, height: 22 }), h('span', {}, 'WE Budget')),
+        h('div', { class: 'phone-top-actions' }, chip, search)),
+      unsent),
+    loadError, banner, main, fab, tabs);
   root.hidden = false;
-  parts = { chip, main, fab, tabs, search };
+  parts = { chip, unsent, main, fab, tabs, search };
+  initLoadErrorBanner(loadError);
   initSyncBanner(banner);
   store.subscribe(render);
   sync.onChange(render);

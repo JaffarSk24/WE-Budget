@@ -261,7 +261,7 @@ describe('store wiring', () => {
     s.remove('accounts', acc.id);
     j.capture();
     await tick();
-    s.restore(snap);
+    s.undoSince(snap)();
     const undo = j.capture();
     expect(undo).toHaveLength(1);
     expect(undo[0]).toMatchObject({ source: 'restore', op: 'undelete', collection: 'accounts' });

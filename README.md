@@ -15,7 +15,7 @@ Website: [jaffarsk24.github.io/WE-Budget](https://jaffarsk24.github.io/WE-Budget
 - **Envelopes.** Accounts can hold envelopes (sub-accounts, like the spaces of a banking app). Money set aside on an envelope belongs to its payments and never counts as free money for anything else.
 - **Splitting income.** When income arrives, the app proposes how much to move to each envelope to cover the payments until the next income, and marks those payments as set aside.
 - **Checking against the bank.** Type what your bank shows and any difference becomes a visible adjustment, so balances and the forecast stay true without guesswork.
-- **Recurring payments.** Monthly, every few months (optionally shown in the other months with a zero amount), yearly, weekly or once. The plan for the next months builds itself; approximate amounts are confirmed when a payment is marked done.
+- **Recurring payments.** Monthly, every few months (optionally shown in the other months with a zero amount), yearly, weekly or once. The plan for the next months builds itself; approximate amounts are confirmed when a payment is marked done. Change the amount of one payment and the app asks whether to change only that one or the following ones too.
 - **Overview.** Free money right now and its runway (how many days it lasts at the average spending of the last 90 days), the first payment there will not be enough money for, the next seven days, a forecast of free money and how far this month's income and expenses are against the plan.
 - **Split payments.** One bank payment, several categories: a supermarket receipt of 60€ can be 40€ groceries, 12€ household and 8€ for the kids. Press "Split" in the payment's dialog, type the parts and the dialog shows what is left to split; it saves once the parts add up. Balances still see one payment, while category totals, limits, alerts and analytics count each part in its own category. Rows show "Groceries +2" with the parts in a tooltip, and when the amount changes (in the row, when marked done or from a bank statement) the parts follow in proportion.
 - **Tags and trip budgets.** Tag payments across categories ("Weekend in Vienna", "Renovation") in the payment, recurring payment and quick entry dialogs. A tag can have a color, a budget and dates; Analytics shows a card per tag with what is spent, what is still planned, the budget used and spending by category inside the tag. Month and search filter by tag, ticked rows get a tag added or removed at once, and tags are managed in Settings.
@@ -37,7 +37,7 @@ Website: [jaffarsk24.github.io/WE-Budget](https://jaffarsk24.github.io/WE-Budget
 - **Menu bar**: free money next to an icon in the Mac menu bar (the notification area on Windows), with a quick entry in its menu.
 - **Pass-through money**, such as money someone sends you to pay a bill on their behalf, is kept out of income and expense totals.
 - **Sync** between computers and the phone through a hidden app folder on your Google Drive.
-- **Phone app**: today's and overdue payments, marking them, search, quick entries of expenses and income, and what is free, added to the home screen of an iPhone or an Android phone. Made for iPhone screens from the SE to the Pro Max: no zooming into fields, room for the notch and the home indicator.
+- **Phone app**: today's and overdue payments, the plan of any month by day, marking and adding payments, search, quick entries of expenses and income, and what is free, added to the home screen of an iPhone or an Android phone. Made for iPhone screens from the SE to the Pro Max: no zooming into fields, room for the notch and the home indicator.
 - **Reminders** in Google Calendar at the time you choose, so they reach your phone even when every computer is off, and notifications on the computer while the app is open.
 - **Updates** from GitHub Releases, offered right in the app.
 - **Features**: a screen (on the phone, a row on the More tab) that lists everything the app can do with a short line each; click one for how to use it and a button to the place where it lives. Search it, or filter to what is new.
@@ -87,7 +87,7 @@ Every change to the code is checked on a clean Windows machine: the installer an
 
 ### On your phone
 
-The phone app is the same app in a browser, made for a phone: today's and overdue payments, marking them, quick entries of expenses and unplanned income, and what is free on the accounts. The plan, recurring payments and accounts are edited on the computer.
+The phone app is the same app in a browser, made for a phone: today's and overdue payments, the whole plan of a month by day (the Month tab, where you can add a payment too), marking payments, quick entries of expenses and unplanned income, and what is free on the accounts. Recurring payments and accounts are edited on the computer. While changes are only on the phone, a bar at the top says so and has a Send button.
 
 1. Open [jaffarsk24.github.io/WE-Budget/app](https://jaffarsk24.github.io/WE-Budget/app/) in Safari on the iPhone, or in Chrome on Android.
 2. Tap Share, then Add to Home Screen (Chrome: the menu, then Add to Home screen).
@@ -178,10 +178,11 @@ Sign in with Google in Settings, or on the first-launch screen of a new computer
 
 Sync is built so that a computer with old data can never overwrite newer work from another one:
 
-- On launch, after signing in and while the app is open, it only takes changes from the cloud. It sends its own changes when the window closes, when you quit and with Sync now (on the phone: when you leave the app).
+- On launch, after signing in and while the app is open, it only takes changes from the cloud. It sends its own changes when the window closes, when you quit and with Sync now (on the phone: when you leave the app or tap Send).
 - Whether the cloud changed is decided by its content, not by the file's time: the same data uploaded again is no change.
 - Every upload looks at the cloud first and never replaces data this computer has not seen. Unchanged data is not uploaded at all.
 - When both copies changed, or a computer signs in again after signing out, the copies are merged record by record without asking anything: every account, entry, template, goal and category from both, the newer version of each record winning and deletions kept. Both originals are saved in the backups folder.
+- Next to the budget, the same hidden folder in your Google Drive keeps a copy for each of the last 14 days on which changes were sent. They are encrypted when the budget is, and changing the password removes the older ones.
 - Restoring a backup, loading the demo and deleting everything are changes like any other, so they reach the other computers instead of being undone by them.
 
 Without a connection everything keeps working and goes up later. If Google stops honouring the sign-in (for example after access was revoked), a banner at the top asks to sign in again on every start until you do; meanwhile changes are kept on the computer. What the app stores, where, and how to remove it is described in the [privacy policy](https://jaffarsk24.github.io/WE-Budget/privacy.html).
@@ -202,7 +203,7 @@ On start the app checks this repository for a new release. If there is one, a ba
 | Windows | `%APPDATA%\WE Budget\we-budget-data.json` |
 | Phone app | the browser's storage of jaffarsk24.github.io |
 
-Every change is also written to the change journal of the device (at most about 5 000 changed records, kept 90 days), separate from the budget file. The app keeps a copy of the file every day (the last 14) in the `backups` folder next to it, and a separate copy before the whole budget is ever replaced. Settings also has a manual backup and restore and an export of all items to CSV for Excel or Google Sheets (a split payment comes out as one line per part, marked 1/3, 2/3, 3/3, so the categories add up).
+Every change is also written to the change journal of the device (at most about 5 000 changed records, kept 90 days), separate from the budget file. The app keeps a copy of the file every day (the last 14) in the `backups` folder next to it, and a separate copy before the whole budget is ever replaced. Settings, Restore from a backup lists these copies and the ones in Google Drive by date, and opens a file of yours. If the budget file ever cannot be read, saving stops, a banner offers the same list, and with sync on the budget comes back from the cloud by itself. Settings also has a manual backup and an export of all items to CSV for Excel or Google Sheets (a split payment comes out as one line per part, marked 1/3, 2/3, 3/3, so the categories add up).
 
 ## Importing a bank statement
 
@@ -212,6 +213,7 @@ On the Accounts screen press **Import statement** (or the import icon on an acco
 - Columns are found by their names: Revolut statements (only completed rows, the fee taken off the amount), one signed amount column, or separate money out and money in columns. Any other bank works too: pick the date, the amount (or money out and money in), the description, counterparty, note and balance columns yourself; the app remembers them for the account.
 - Dates may be `DD.MM.YYYY`, `D.M.YYYY`, `YYYY-MM-DD`, `DD/MM/YYYY` or `MM/DD/YYYY` (the app asks when the dates cannot tell), with or without a time. Amounts may use a comma or a dot for decimals, spaces or dots between thousands, a minus sign or parentheses.
 - Each row is proposed as *Matches plan*, *Already recorded*, *New* or *Skip* (rows before the tracking start). Change the action, match a row to another planned payment or set its category; after you change a category, *Always for "..."* turns it into a rule.
+- Rows that could not be read, are zero or are not completed yet are listed under the table with their line number and the reason.
 
 [samples/statement-example.csv](samples/statement-example.csv) is a made-up statement to try it with the demo budget.
 

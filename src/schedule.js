@@ -64,6 +64,13 @@ export function generationHorizon(today, months) {
   return lastDayOfMonth(addMonthsToMonth(monthOf(today), months));
 }
 
+// The stretch of time one payment of a schedule stands for: a month, for
+// weekly payments the week (by its Monday), for yearly ones the year.
+export function schedulePeriod(schedule, day) {
+  if (schedule.freq === 'weekly') return addDays(day, -weekdayIndex(day));
+  return schedule.freq === 'yearly' ? day.slice(0, 4) : monthOf(day);
+}
+
 // Whether a payment is due in the month of `day`. Only every-N-months
 // schedules that show the other months as zero rows have months that are not.
 export function isDueOn(schedule, day) {
@@ -88,9 +95,12 @@ export function amountFor(template, day) {
   return isDueOn(template.schedule, day) ? template.amount : 0;
 }
 
+// The same payment gets the same id on every device, and it is as old as
+// its template: whatever a person did to it on another device is newer and
+// wins when the copies are merged.
 export function entryFromTemplate(template, day) {
   const amount = amountFor(template, day);
-  return makeEntry({
+  const entry = makeEntry({
     templateId: template.id,
     occurrence: day,
     date: day,
@@ -105,6 +115,13 @@ export function entryFromTemplate(template, day) {
     isTransit: template.isTransit,
     status: 'planned'
   });
+  const at = template.updatedAt || entry.updatedAt;
+  return { ...entry, id: `gen-${template.id}-${day}`, createdAt: at, updatedAt: at };
+}
+
+// Created from its template and never changed since.
+export function isUntouched(entry) {
+  return entry.status === 'planned' && entry.createdAt === entry.updatedAt;
 }
 
 // Returns what is missing up to `horizon`: new entries and the new
@@ -133,6 +150,22 @@ export function pendingGeneration(data, today, horizon) {
     marks.push({ id: t.id, generatedThrough: horizon });
   });
   return { entries, marks };
+}
+
+// Whether a new amount typed into a payment may be the new price of the
+// recurring payment, so the person is asked. Not for a zero row of a month
+// in which nothing is due, not for the actual amount of an estimated
+// payment (it differs every time), and not for old payments that were
+// followed by paid ones.
+export function amountMayContinue(data, entry) {
+  const template = entry.templateId ? live(data.templates).find(t => t.id === entry.templateId) : null;
+  if (!template || !template.active || template.schedule.freq === 'once') return false;
+  if (entry.type !== template.type || entry.status === 'cancelled' || entry.amount === template.amount) return false;
+  if (entry.status === 'done' && template.amountIsEstimate) return false;
+  const day = entry.occurrence || entry.date;
+  if (!isDueOn(template.schedule, day)) return false;
+  if (template.schedule.endDate && template.schedule.endDate <= day) return false;
+  return !live(data.entries).some(e => e.templateId === template.id && e.status === 'done' && (e.occurrence || e.date) > day);
 }
 
 // Future open entries of a template, the ones that follow its edits.

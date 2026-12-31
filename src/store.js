@@ -9,14 +9,15 @@ import {
   COLLECTIONS, defaultCategories, emptyData, hasAnyData, live, makeAccount, makeEntry,
   makeGoal, makeTemplate, normalizeData, nowIso
 } from './model.js';
-import { goalContribution, saveAheadDeadline, saveAheadRoll, suggestedContribution } from './ledger.js';
-import { generationHorizon, pendingGeneration, futureOpenEntries, amountFor } from './schedule.js';
+import { accountSummaries, goalContribution, saveAheadDeadline, saveAheadRoll, suggestedContribution } from './ledger.js';
+import { generationHorizon, pendingGeneration, futureOpenEntries, amountFor, occurrences, schedulePeriod } from './schedule.js';
 import { buildAllocation } from './allocation.js';
 import { buildReconciliation } from './reconcile.js';
 import { todayKey, addDays, dayKey } from './dates.js';
 import { fitSplits } from './splits.js';
 
-const STORAGE_KEY = 'we_budget_data';
+export const STORAGE_KEY = 'we_budget_data';
+export const MERGE_COPIES = ['we-budget-copy-premerge', 'we-budget-copy-cloud'];
 
 export function browserAdapter() {
   const bridge = typeof window !== 'undefined' ? window.weStorage : null;
@@ -25,7 +26,15 @@ export function browserAdapter() {
   }
   return {
     load: () => localStorage.getItem(STORAGE_KEY),
-    save: (json) => localStorage.setItem(STORAGE_KEY, json),
+    save: (json) => {
+      try {
+        localStorage.setItem(STORAGE_KEY, json);
+      } catch (e) {
+        // Out of space: the budget goes before the copies kept of a merge.
+        MERGE_COPIES.forEach(key => localStorage.removeItem(key));
+        localStorage.setItem(STORAGE_KEY, json);
+      }
+    },
     kind: 'localStorage'
   };
 }
@@ -46,6 +55,8 @@ export class Store {
     this.source = null;
     this.loadError = null;
     this.needsSave = false;
+    // Called when a change could not be written (the browser is full).
+    this.onSaveError = null;
     this.data = this.load();
     if (!this.loadError && this.repairTransit()) this.needsSave = true;
     if (!this.loadError && this.repairFunding()) this.needsSave = true;
@@ -76,7 +87,25 @@ export class Store {
 
   save() {
     if (this.loadError) return false;
-    this.adapter.save(JSON.stringify(this.data));
+    try {
+      this.adapter.save(JSON.stringify(this.data));
+    } catch (e) {
+      console.error('Budget could not be saved', e);
+      if (this.onSaveError) this.onSaveError(e);
+      return false;
+    }
+    return true;
+  }
+
+  // Another tab of the same browser saved the budget: this one goes on
+  // from there instead of writing its older copy over it.
+  adopt(raw) {
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch (e) { return false; }
+    this.data = normalizeData(parsed);
+    this.loadError = null;
+    if (this.journal) this.journal.tracker.reset(this.data);
+    this.emit();
     return true;
   }
 
@@ -158,11 +187,49 @@ export class Store {
     return this.commit(data => {
       const rec = data[collection].find(r => r.id === id);
       if (!rec) return null;
-      Object.assign(rec, patch, { updatedAt: nowIso() });
-      // A new amount on a split payment carries its parts along.
-      if (collection === 'entries') Object.assign(rec, fitSplits(rec));
+      const now = nowIso();
+      const before = { ...rec };
+      Object.assign(rec, patch, { updatedAt: now });
+      if (collection === 'entries') {
+        // A new amount on a split payment carries its parts along.
+        Object.assign(rec, fitSplits(rec));
+        this.syncFunding(data, rec, before, now);
+      }
       return rec;
     });
+  }
+
+  // What the entry dialog saves: any fields and a status together. The
+  // status goes the same way as the buttons in the row (switchStatus).
+  saveEntry(id, patch) {
+    const result = this.commit(data => {
+      const e = data.entries.find(x => x.id === id);
+      if (!e) return null;
+      const now = nowIso();
+      const before = { ...e };
+      const { status, ...fields } = patch;
+      // A date typed by hand is the entry's date from now on.
+      if (fields.date && fields.date !== e.date) fields.movedFrom = null;
+      Object.assign(e, fields, { updatedAt: now });
+      Object.assign(e, fitSplits(e));
+      if (status && status !== e.status) this.switchStatus(e, status, now, this.today());
+      this.syncFunding(data, e, before, now);
+      return e;
+    });
+    this.followSaveAhead();
+    return result;
+  }
+
+  addEntry(entry) {
+    const result = this.commit(data => {
+      const now = nowIso();
+      data.entries.push(entry);
+      if (entry.status === 'done') Store.settle(entry, this.today());
+      this.syncFunding(data, entry, null, now);
+      return entry;
+    });
+    this.followSaveAhead();
+    return result;
   }
 
   remove(collection, id) {
@@ -171,8 +238,9 @@ export class Store {
         const e = data.entries.find(x => x.id === id);
         if (!e) return null;
         const now = nowIso();
-        Store.unfund(data, e, now);
+        const before = { ...e };
         Object.assign(e, { deleted: true, updatedAt: now });
+        this.syncFunding(data, e, before, now);
         return e;
       });
     }
@@ -181,9 +249,18 @@ export class Store {
 
   updateSettings(patch) {
     return this.commit(data => {
-      Object.assign(data.settings, patch, { updatedAt: nowIso() });
+      Object.assign(data.settings, patch);
+      Store.stampSettings(data.settings, Object.keys(patch));
       return data.settings;
     });
+  }
+
+  // When each setting was last changed: two devices that changed different
+  // settings both keep their change (sync/merge.js).
+  static stampSettings(settings, keys, now = nowIso()) {
+    const changedAt = { ...settings.changedAt };
+    keys.forEach(key => { changedAt[key] = now; });
+    Object.assign(settings, { changedAt, updatedAt: now });
   }
 
   // ---------- undo ----------
@@ -194,29 +271,42 @@ export class Store {
     return JSON.parse(JSON.stringify(this.data));
   }
 
-  // Restores records to their state in `snap`. Restored records get a fresh
-  // updatedAt so that a later sync treats the undo as the newest change, and
-  // records created after the snapshot become tombstones instead of
-  // vanishing.
-  restore(snap) {
-    return this.commit(data => {
-      const now = nowIso();
-      COLLECTIONS.forEach(name => {
-        const before = new Map((snap[name] || []).map(r => [r.id, r]));
-        const current = data[name] || [];
-        const seen = new Set();
-        data[name] = current.map(rec => {
-          seen.add(rec.id);
-          const old = before.get(rec.id);
-          if (!old) return rec.deleted ? rec : { ...rec, deleted: true, updatedAt: now };
-          if (JSON.stringify(old) === JSON.stringify(rec)) return rec;
-          return { ...old, updatedAt: now };
-        });
-        before.forEach((rec, id) => {
-          if (!seen.has(id)) data[name].push({ ...rec, updatedAt: now });
-        });
+  // Call right after an action that began with `snap`: gives the function
+  // that undoes exactly that action. Only the records and settings the
+  // action changed go back; what was added or arrived from another device
+  // in the meantime stays.
+  undoSince(snap) {
+    const now = this.data;
+    const changes = [];
+    COLLECTIONS.forEach(name => {
+      const before = new Map((snap[name] || []).map(r => [r.id, r]));
+      (now[name] || []).forEach(rec => {
+        const old = before.get(rec.id);
+        if (!old || JSON.stringify(old) !== JSON.stringify(rec)) changes.push({ name, id: rec.id, old: old || null });
+        before.delete(rec.id);
       });
-      data.settings = { ...snap.settings, updatedAt: now };
+      before.forEach((old, id) => changes.push({ name, id, old }));
+    });
+    const settings = {};
+    new Set([...Object.keys(snap.settings || {}), ...Object.keys(now.settings || {})]).forEach(key => {
+      if (key !== 'updatedAt' && key !== 'changedAt' && JSON.stringify(snap.settings[key]) !== JSON.stringify(now.settings[key])) settings[key] = snap.settings[key];
+    });
+    return () => this.commit(data => {
+      const at = nowIso();
+      changes.forEach(({ name, id, old }) => {
+        const idx = (data[name] || []).findIndex(r => r.id === id);
+        if (old) {
+          const back = { ...old, updatedAt: at };
+          if (idx === -1) data[name].push(back);
+          else data[name][idx] = back;
+        } else if (idx !== -1 && !data[name][idx].deleted) {
+          data[name][idx] = { ...data[name][idx], deleted: true, updatedAt: at };
+        }
+      });
+      if (Object.keys(settings).length) {
+        Object.assign(data.settings, settings);
+        Store.stampSettings(data.settings, Object.keys(settings), at);
+      }
     }, { source: 'restore' });
   }
 
@@ -225,11 +315,22 @@ export class Store {
   applyPatches(patches, { source = 'restore' } = {}) {
     if (!patches.length) return 0;
     return this.commit(data => {
+      const touched = [];
       patches.forEach(({ collection, id, record }) => {
         if (!Array.isArray(data[collection])) data[collection] = [];
         const idx = data[collection].findIndex(r => r.id === id);
+        const before = idx === -1 ? null : data[collection][idx];
         if (idx === -1) data[collection].push(record);
         else data[collection][idx] = record;
+        if (collection === 'entries') touched.push([record, before]);
+        if (collection === 'templates') Store.reviveTemplate(data, record, before, this.today());
+      });
+      // Money set aside follows the payment, unless its transfer is itself
+      // among the records taken back.
+      const own = new Set(patches.map(p => p.id));
+      const now = nowIso();
+      touched.forEach(([record, before]) => {
+        if (!own.has(`fund-${record.id}`)) this.syncFunding(data, record, before, now);
       });
       return patches.length;
     }, { source });
@@ -268,6 +369,11 @@ export class Store {
       next[name] = [...incoming, ...gone];
     });
     next.settings = { ...next.settings, updatedAt: now };
+    // Settings from a backup are chosen by the person; those of the demo or
+    // of an empty budget are nobody's choice.
+    if (source === 'restore') {
+      Store.stampSettings(next.settings, Object.keys(next.settings).filter(k => k !== 'updatedAt' && k !== 'changedAt'), now);
+    }
     if (!this.loadError && this.data.datasetId) {
       next.datasetId = this.data.datasetId;
       next.datasetAt = this.data.datasetAt || next.datasetAt;
@@ -278,6 +384,18 @@ export class Store {
     this.save();
     this.emit();
     return next;
+  }
+
+  // The budget file is damaged and a copy takes its place. Unlike a restore
+  // someone chooses over a working budget, the records keep their own times:
+  // the next sync then merges them with the cloud and the newer ones win.
+  recover(raw) {
+    this.data = normalizeData(raw);
+    this.loadError = null;
+    this.changed('restore');
+    this.save();
+    this.emit();
+    return this.data;
   }
 
   // Takes a document that came from sync as it is, keeping its dataset.
@@ -311,7 +429,16 @@ export class Store {
       return 0;
     }
     this.commit(data => {
-      data.entries.push(...entries);
+      const places = new Map(data.entries.map((e, i) => [e.id, i]));
+      entries.forEach(e => {
+        // A changed schedule let go of the payment that had this id.
+        const at = places.get(e.id);
+        if (at === undefined) data.entries.push(e);
+        else {
+          const now = nowIso();
+          data.entries[at] = { ...e, createdAt: now, updatedAt: now };
+        }
+      });
       // generatedThrough is bookkeeping, not an edit: updatedAt stays as it
       // is, so generating ahead never outvotes a real change made to the
       // same template on another device. Sync keeps the later of the two.
@@ -406,13 +533,21 @@ export class Store {
         const patch = saveAheadRoll(this.data, goal, today);
         if (!patch) return;
         const forward = !goal.deadline || patch.deadline > goal.deadline;
-        const next = this.update('goals', goal.id, patch);
-        const c = goalContribution(this.data, next);
+        const c = goalContribution(this.data, goal);
+        // Taking the mark off a paid payment moves the deadline back; the
+        // contribution then returns to what it was for that deadline.
+        const earlier = goal.previousContribution;
+        const back = !forward && c && earlier && earlier.deadline === patch.deadline ? earlier.amount : null;
+        const next = this.update('goals', goal.id, {
+          ...patch,
+          previousContribution: forward && c && goal.deadline ? { deadline: goal.deadline, amount: c.amount } : null
+        });
         if (c && (c.schedule.endDate || null) !== patch.deadline) {
           const changed = { ...c, schedule: { ...c.schedule, endDate: patch.deadline } };
           // Without the contribution's own future payments, they are being replaced.
           const s = forward ? suggestedContribution(this.data, next, today, c.schedule.day, c.id) : null;
-          if (s && s.count && s.amount > 0) changed.amount = s.amount;
+          if (back) changed.amount = back;
+          else if (s && s.count && s.amount > 0) changed.amount = s.amount;
           this.saveTemplate(changed, { applyToFuture: true, scheduleChanged: true });
         }
         rolled++;
@@ -438,12 +573,16 @@ export class Store {
       if (idx === -1) return;
       const future = futureOpenEntries(data, template.id, today);
       if (scheduleChanged) {
+        // A payment of an earlier day that was only moved ahead is not part
+        // of the new schedule and nothing would create it again: it stays.
+        const replaced = future.filter(e => (e.occurrence || e.date) >= today);
         // Detach rather than keep the template link: a tombstone that still
         // points to the template would block the new occurrences.
-        future.forEach(e => Object.assign(e, {
+        replaced.forEach(e => Object.assign(e, {
           deleted: true, detachedFrom: e.templateId, templateId: null, updatedAt: now
         }));
         data.templates[idx].generatedThrough = addDays(today, -1);
+        Store.keepSettled(data, data.templates[idx], today, now);
       } else if (applyToFuture) {
         future.forEach(e => Object.assign(e, {
           title: template.title,
@@ -462,6 +601,71 @@ export class Store {
       }
     });
     this.generate(today);
+  }
+
+  // A recurring payment costs a different amount from this payment on: the
+  // template, this payment's plan and every open payment after it. Earlier
+  // ones and those already set aside keep theirs. Returns how many later
+  // payments changed.
+  setAmountFrom(entryId, amount) {
+    const entry = this.find('entries', entryId);
+    const template = entry && entry.templateId ? this.find('templates', entry.templateId) : null;
+    if (!template) return 0;
+    const day = entry.occurrence || entry.date;
+    let changed = 0;
+    this.commit(data => {
+      const now = nowIso();
+      const rec = data.templates.find(x => x.id === template.id);
+      Object.assign(rec, { amount, updatedAt: now });
+      live(data.entries).forEach(e => {
+        if (e.templateId !== rec.id) return;
+        const own = e.occurrence || e.date;
+        if (e.id === entry.id) {
+          // What was planned for a paid one stays on record.
+          if (e.status !== 'done') Object.assign(e, { plannedAmount: amount, updatedAt: now });
+        } else if (own > day && e.status === 'planned') {
+          const next = amountFor(rec, own);
+          if (e.amount === next && e.plannedAmount === next) return;
+          Object.assign(e, { amount: next, plannedAmount: next, updatedAt: now });
+          Object.assign(e, fitSplits(e));
+          changed++;
+        }
+      });
+    });
+    this.followSaveAhead();
+    return changed;
+  }
+
+  // Payments already set aside, paid or skipped take over the new day of
+  // the same month (week, year), so a changed schedule does not ask for
+  // them a second time.
+  static keepSettled(data, template, today, now) {
+    const period = day => schedulePeriod(template.schedule, day);
+    const from = period(today);
+    const own = live(data.entries).filter(e => e.templateId === template.id && period(e.occurrence || e.date) >= from);
+    const taken = new Set(own.map(e => e.occurrence || e.date));
+    own.filter(e => e.status !== 'planned').forEach(e => {
+      const key = e.occurrence || e.date;
+      const distance = d => Math.abs(new Date(d) - new Date(key));
+      const day = occurrences(template.schedule, today, addDays(key > today ? key : today, 366))
+        .filter(d => period(d) === period(key) && (d === key || !taken.has(d)))
+        .sort((a, b) => distance(a) - distance(b))[0];
+      if (!day || day === key) return;
+      taken.add(day);
+      Object.assign(e, { occurrence: day, updatedAt: now });
+    });
+  }
+
+  // A deleted recurring payment taken back brings its future payments with
+  // it: the deleted ones let go of their days and are created again.
+  static reviveTemplate(data, record, before, today) {
+    if (!before || !before.deleted || record.deleted) return;
+    const now = nowIso();
+    data.entries.forEach(e => {
+      if (!e.deleted || e.templateId !== record.id || (e.occurrence || e.date) < today || e.updatedAt < before.updatedAt) return;
+      Object.assign(e, { detachedFrom: e.templateId, templateId: null, updatedAt: now });
+    });
+    record.generatedThrough = addDays(today, -1);
   }
 
   removeTemplate(id, { removeFuture = true } = {}) {
@@ -513,40 +717,82 @@ export class Store {
   // the envelope belongs to, as a done transfer marked with `fundingFor`.
   // Back to plan, cancelled or deleted takes the transfer away; done keeps
   // it, the money was spent from the envelope.
-  static fund(data, e, now, day) {
-    if (e.type !== 'expense' || e.isTransit || e.allocationId || !(e.amount > 0)) return false;
+  //
+  // The transfer follows the payment: another amount or envelope moves it,
+  // no longer set aside takes it away. `plannedAmount` of the transfer is
+  // the payment it was made for, `amount` what was actually moved: on the
+  // envelope of a goal the money saved there is used first. An ordinary
+  // envelope always gets the whole payment, as people do it in their bank.
+  syncFunding(data, e, before, now, day = this.today()) {
+    const existing = data.entries.find(x => !x.deleted && x.fundingFor === e.id) || null;
+    if (!e.deleted && e.status === 'done' && e.type === 'expense') return false;
     const envelope = data.accounts.find(a => a.id === e.accountId && !a.deleted);
-    if (!envelope || !envelope.parentId) return false;
-    if (data.entries.some(x => !x.deleted && x.fundingFor === e.id)) return false;
+    const wanted = !e.deleted && e.status === 'reserved' && e.type === 'expense' && !e.isTransit
+      && !e.allocationId && e.amount > 0 && envelope && envelope.parentId;
+    if (!wanted) {
+      if (existing) Object.assign(existing, { deleted: true, updatedAt: now });
+      return !!existing;
+    }
+    const id = `fund-${e.id}`;
+    const old = data.entries.find(x => x.id === id);
+    if (existing) {
+      if (existing.toAccountId === e.accountId && existing.plannedAmount === e.amount) return false;
+    } else {
+      // A transfer the person deleted by hand does not come back on its own.
+      const fresh = !before || before.status !== 'reserved' || before.accountId !== e.accountId;
+      if (!fresh && (old || before.amount === e.amount)) return false;
+    }
+    const amount = Store.missingOnEnvelope(data, e, existing);
+    if (!amount) {
+      if (existing) Object.assign(existing, { deleted: true, updatedAt: now });
+      return !!existing;
+    }
     // One id per payment: two computers that both add the transfer (each
     // repairing old data on start) write the same record, and sync keeps one.
-    const id = `fund-${e.id}`;
     const fields = {
-      date: day, title: e.title, type: 'transfer', amount: e.amount, plannedAmount: e.amount,
+      date: existing && existing.toAccountId === e.accountId ? existing.date : day,
+      title: e.title, type: 'transfer', amount, plannedAmount: e.amount,
       accountId: envelope.parentId, toAccountId: envelope.id,
       status: 'done', doneAt: now, fundingFor: e.id, deleted: false, updatedAt: now
     };
-    const old = data.entries.find(x => x.id === id);
-    if (old) Object.assign(old, fields);
+    if (existing || old) Object.assign(existing || old, fields);
     else data.entries.push({ ...makeEntry(fields), id, createdAt: now, updatedAt: now });
     return true;
   }
 
-  static unfund(data, e, now) {
-    data.entries.forEach(x => {
-      if (!x.deleted && x.fundingFor === e.id) Object.assign(x, { deleted: true, updatedAt: now });
-    });
+  static missingOnEnvelope(data, e, existing) {
+    const s = accountSummaries(data).get(e.accountId);
+    if (!s || !s.isFrozen) return e.amount;
+    const counted = e.date >= (data.settings.trackingStart || '0000-01-01');
+    const others = s.ownReserved - (counted ? e.amount : 0);
+    const held = s.ownBalance - (existing && existing.toAccountId === e.accountId ? existing.amount : 0);
+    return Math.max(0, e.amount - Math.max(0, held - others));
   }
 
-  // Payments set aside on envelopes before the rule above get their
-  // transfer once, dated the day they were set aside.
+  // On start: payments set aside on envelopes before the rule above get
+  // their transfer once, dated the day they were set aside, unless the
+  // envelope was checked against the bank since (its balance is right as it
+  // is) or the person deleted the transfer. Transfers left behind by
+  // payments that are no longer set aside go away.
   repairFunding() {
     const now = nowIso();
+    const byId = new Map((this.data.entries || []).map(e => [e.id, e]));
     let fixed = 0;
-    (this.data.entries || []).slice().forEach(e => {
+    [...byId.values()].forEach(x => {
+      if (x.deleted || !x.fundingFor) return;
+      const e = byId.get(x.fundingFor);
+      if (e && !e.deleted && (e.status === 'reserved' || e.status === 'done')) return;
+      Object.assign(x, { deleted: true, updatedAt: now });
+      fixed++;
+    });
+    [...byId.values()].forEach(e => {
       if (e.deleted || e.status !== 'reserved') return;
+      const funded = byId.get(`fund-${e.id}`);
+      if (funded && funded.deleted) return;
+      const since = e.reservedAt || e.updatedAt || '';
+      if (live(this.data.checks).some(c => c.accountId === e.accountId && (c.createdAt || '') > since)) return;
       const day = e.reservedAt ? dayKey(new Date(e.reservedAt)) : todayKey();
-      if (Store.fund(this.data, e, now, day)) fixed++;
+      if (this.syncFunding(this.data, e, null, now, day)) fixed++;
     });
     return fixed;
   }
@@ -572,35 +818,43 @@ export class Store {
     }
   }
 
+  // The one place an entry changes its status, whichever button or dialog
+  // asked for it. The money on envelopes follows in syncFunding.
+  switchStatus(e, status, now, today = null) {
+    const from = e.status;
+    if (status !== 'done' && from === 'done') Store.unsettle(e);
+    if (status === 'done') {
+      e.doneAt = now;
+      Store.settle(e, today);
+    } else if (status === 'reserved') {
+      e.reservedAt = now;
+      e.doneAt = null;
+      // "Split income" had already moved the money and it is still there.
+      const left = e.leftAllocation;
+      if (left && !e.allocationId && left.accountId === e.accountId) e.allocationId = left.id;
+      e.leftAllocation = null;
+    } else if (status === 'planned') {
+      if (e.allocationId) e.leftAllocation = { id: e.allocationId, accountId: e.accountId };
+      Object.assign(e, { doneAt: null, reservedAt: null, allocationId: null });
+    } else if (status === 'cancelled') {
+      e.doneAt = null;
+    }
+    e.status = status;
+    e.updatedAt = now;
+  }
+
   setStatus(id, status, { amount = null, today = null } = {}) {
     const result = this.commit(data => {
       const e = data.entries.find(x => x.id === id);
       if (!e) return null;
       const now = nowIso();
-      if (status !== 'done' && e.status === 'done') Store.unsettle(e);
+      const before = { ...e };
       if (status === 'done') {
-        e.status = 'done';
-        e.doneAt = now;
         if (amount !== null) e.amount = amount;
         Object.assign(e, fitSplits(e));
-        Store.settle(e, today);
-      } else if (status === 'reserved') {
-        e.status = 'reserved';
-        e.reservedAt = now;
-        e.doneAt = null;
-        Store.fund(data, e, now, today || this.today());
-      } else if (status === 'planned') {
-        Store.unfund(data, e, now);
-        e.status = 'planned';
-        e.doneAt = null;
-        e.reservedAt = null;
-        e.allocationId = null;
-      } else if (status === 'cancelled') {
-        Store.unfund(data, e, now);
-        e.status = 'cancelled';
-        e.doneAt = null;
       }
-      e.updatedAt = now;
+      this.switchStatus(e, status, now, today);
+      this.syncFunding(data, e, before, now, today || this.today());
       return e;
     });
     this.followSaveAhead();
@@ -609,34 +863,26 @@ export class Store {
 
   // ---------- several entries at once ----------
 
-  // Status for many entries in one step (one undo). Entries that cannot take
-  // the status are skipped: only expenses can be set aside, a transfer is
-  // either planned or done. Returns how many changed.
+  // Whether a status fits an entry when many are changed at once: only
+  // expenses can be set aside, a cancelled one is not marked done.
+  static takesStatus(e, status) {
+    if (e.status === status) return false;
+    if (status === 'reserved') return e.type === 'expense' && !e.isTransit && e.status === 'planned';
+    return !(status === 'done' && e.status === 'cancelled');
+  }
+
+  // Status for many entries in one step (one undo). Entries that cannot
+  // take the status are skipped. Returns how many changed.
   bulkSetStatus(ids, status) {
     const result = this.commit(data => {
       const now = nowIso();
       let changed = 0;
       ids.forEach(id => {
         const e = data.entries.find(x => x.id === id && !x.deleted);
-        if (!e || e.status === status) return;
-        if (status === 'reserved' && (e.type !== 'expense' || e.isTransit || e.status !== 'planned')) return;
-        if (status !== 'done' && e.status === 'done') Store.unsettle(e);
-        if (status === 'done') {
-          if (e.status === 'cancelled') return;
-          e.doneAt = now;
-          Store.settle(e, this.today());
-        } else if (status === 'planned') {
-          Store.unfund(data, e, now);
-          Object.assign(e, { doneAt: null, reservedAt: null, allocationId: null });
-        } else if (status === 'reserved') {
-          e.reservedAt = now;
-          Store.fund(data, e, now, this.today());
-        } else if (status === 'cancelled') {
-          Store.unfund(data, e, now);
-          e.doneAt = null;
-        }
-        e.status = status;
-        e.updatedAt = now;
+        if (!e || !Store.takesStatus(e, status)) return;
+        const before = { ...e };
+        this.switchStatus(e, status, now, this.today());
+        this.syncFunding(data, e, before, now);
         changed++;
       });
       return changed;
@@ -654,7 +900,11 @@ export class Store {
       ids.forEach(id => {
         const e = data.entries.find(x => x.id === id && !x.deleted);
         if (!e || (skip && skip(e))) return;
-        Object.assign(e, typeof patch === 'function' ? patch(e) : patch, { updatedAt: now });
+        const before = { ...e };
+        const fields = typeof patch === 'function' ? patch(e) : patch;
+        if (fields.date && fields.date !== e.date) e.movedFrom = null;
+        Object.assign(e, fields, { updatedAt: now });
+        this.syncFunding(data, e, before, now);
         changed++;
       });
       return changed;
@@ -668,8 +918,9 @@ export class Store {
       ids.forEach(id => {
         const e = data.entries.find(x => x.id === id && !x.deleted);
         if (!e) return;
-        Store.unfund(data, e, now);
+        const before = { ...e };
         Object.assign(e, { deleted: true, updatedAt: now });
+        this.syncFunding(data, e, before, now);
         changed++;
       });
       return changed;

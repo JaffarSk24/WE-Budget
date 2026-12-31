@@ -16,6 +16,7 @@ export const helpSk = {
   'help-hint-close': 'Už nezobrazovať',
   'help-phone-row-hint': 'Čo aplikácia dokáže a ako to používať',
   'help-tab-today': 'Dnes',
+  'help-tab-month': 'Mesiac',
   'help-tab-accounts': 'Účty',
   'help-tab-more': 'Viac',
 
@@ -207,7 +208,7 @@ Pravidlá sa skúšajú zhora, platí prvá zhoda; Posunúť vyššie a Posunú�
 3. Skontrolujte každý riadok: Zodpovedá plánu, Už zapísané, Nové alebo Preskočiť. Akciu môžete zmeniť, priradiť riadok k inej platbe alebo nastaviť kategóriu.
 4. Stlačte Použiť.
 
-Plánovaná platba s rovnakou sumou v rozmedzí 5 dní (10% pri približných sumách) sa označí ako uskutočnená so sumou a dátumom z banky. Opakovaný import toho istého súboru nič nepridá a celý import vrátite jedným kliknutím. Ak má súbor stĺpec so zostatkom, aplikácia ho porovná so svojím.`,
+Plánovaná platba s rovnakou sumou v rozmedzí 5 dní (10% pri približných sumách) sa označí ako uskutočnená so sumou a dátumom z banky. Opakovaný import toho istého súboru nič nepridá a celý import vrátite jedným kliknutím. Ak má súbor stĺpec so zostatkom, aplikácia ho porovná so svojím. Riadky, ktoré sa nepodarilo prečítať, sú v zozname aj s dôvodom.`,
 
   'help-reconcile-title': 'Porovnanie s bankou',
   'help-reconcile-short': 'Zadajte, čo ukazuje banka, a uvidíte rozdiel',
@@ -281,7 +282,7 @@ Karta Čistý majetok v Analytike ukazuje súčet, zmenu za obdobie, štyri čas
 
 Na obrazovke Pravidelné stlačte Pravidelná platba. Nastavte sumu, účet, kategóriu, deň v mesiaci a ako často sa opakuje. Pri premenlivých sumách zaškrtnite Suma je približná, pri označení sa opýtať na presnú.
 
-Keď ju upravíte, Použiť zmeny na budúce položky aktualizuje to, čo je pred vami. Minulé a uskutočnené položky sa nikdy nemenia. Ako ďaleko plán siaha, nastavíte v Nastaveniach, v sekcii Evidencia, Plánovať dopredu.`,
+Keď ju upravíte, Použiť zmeny na budúce položky aktualizuje to, čo je pred vami. Minulé a uskutočnené položky sa nikdy nemenia. Ako ďaleko plán siaha, nastavíte v Nastaveniach, v sekcii Evidencia, Plánovať dopredu. Keď zmeníte sumu jednej platby, aplikácia sa spýta, či zmeniť iba ju, alebo aj všetky nasledujúce.`,
 
   'help-every-n-months-title': 'Raz za niekoľko mesiacov',
   'help-every-n-months-short': 'Platba každé 2, 3 alebo 6 mesiacov, s nulovými riadkami medzi tým',
@@ -462,8 +463,10 @@ Dôležité: zabudnuté heslo sa nedá obnoviť. Kópiu na Disku potom už nikto
 V Nastaveniach, v sekcii Dáta:
 
 - Záloha, Stiahnuť: celý rozpočet v jednom súbore;
-- Obnoviť zo zálohy: nahradí rozpočet súborom (predtým sa uloží kópia a obnovu možno vrátiť);
+- Obnoviť zo zálohy: vyberte kópiu podľa dátumu z tohto zariadenia či z Google Disku alebo súbor (obnovu možno vrátiť);
 - Automatické zálohy, Otvoriť: otvorí priečinok s dennými kópiami.
+
+So zapnutou synchronizáciou sú aj na Google Disku kópie za posledných 14 dní, keď ste odoslali zmeny. Nájdete ich aj v telefóne na karte „Viac“.
 
 Obnova je zmena ako každá iná a cez synchronizáciu sa dostane do vašich ďalších zariadení.`,
 
@@ -498,7 +501,7 @@ Keď skončíte, Odstrániť všetko v tej istej sekcii vám dá čistý štít.
 2. Ťuknite na Zdieľať a potom Pridať na plochu (Chrome: menu a potom Pridať na plochu).
 3. Otvorte WE Budget z plochy a prihláste sa tým istým účtom Google ako v počítači.
 
-Plán, pravidelné platby a účty sa upravujú v počítači. Rozpočet zostáva v telefóne a funguje aj offline.`,
+Karta „Mesiac“ ukazuje celý plán po dňoch a môžete tam pridať aj platbu. Kým sa zmeny nedostanú do cloudu, hore je tlačidlo „Odoslať“. Pravidelné platby a účty sa upravujú v počítači. Rozpočet zostáva v telefóne a funguje aj offline.`,
 
   'help-reminders-title': 'Pripomienky v Kalendári Google',
   'help-reminders-short': 'Pripomienka neoznačených platieb dorazí do telefónu',

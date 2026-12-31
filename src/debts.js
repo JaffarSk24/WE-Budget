@@ -35,6 +35,23 @@ export function debtPayments(data, debt, today = null) {
     .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || '').localeCompare(b.createdAt || ''));
 }
 
+// The last known balance as of a day: the newest checkpoint on or before it.
+// Earlier checkpoints stay on the debt when its balance is updated, so past
+// net worth does not change.
+export function debtCheckpoint(debt, day) {
+  const now = { balance: debt.balance ?? debt.original ?? 0, date: debt.balanceDate || null };
+  if (!now.date || !day || now.date <= day) return now;
+  return (debt.checkpoints || []).filter(c => !c.date || c.date <= day)
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0] || null;
+}
+
+// The fields of a debt with a new checkpoint.
+export function withCheckpoint(debt, balance, date) {
+  const known = [...(debt.checkpoints || []), { balance: debt.balance ?? debt.original ?? 0, date: debt.balanceDate || null }]
+    .filter(c => (c.date || '') < date);
+  return { balance, balanceDate: date, checkpoints: known };
+}
+
 // Where a debt stands today. Starts from the last known balance (the
 // checkpoint) and goes through the payments made after it: each payment
 // first covers the interest accrued since the previous one at the monthly
@@ -42,9 +59,10 @@ export function debtPayments(data, debt, today = null) {
 // interest leaves the rest of the interest on the debt.
 export function debtState(data, debt, today) {
   const original = debt.original || 0;
-  const checkpoint = debt.balanceDate || null;
+  const known = debtCheckpoint(debt, today) || { balance: debt.balance ?? original, date: debt.balanceDate || null };
+  const checkpoint = known.date;
   const rate = monthlyRate(debt.rate);
-  let remaining = Math.max(0, debt.balance ?? original);
+  let remaining = Math.max(0, known.balance);
   let paid = 0;
   let interestPaid = 0;
   let last = checkpoint;

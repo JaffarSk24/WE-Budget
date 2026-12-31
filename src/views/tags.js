@@ -27,7 +27,7 @@ function deleteTag(tag) {
   const { entries, templates } = tagUsage(store.data, tag.id);
   store.removeTag(tag.id);
   showToast(t('toast-tag-deleted', { name: tag.name, n: entries + templates }), {
-    type: 'success', actionLabel: t('undo'), onAction: () => store.restore(snap)
+    type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap)
   });
 }
 
@@ -71,7 +71,7 @@ function tagRow(tag) {
 // name field has to be empty at once).
 export function tagsSection(section, rerender) {
   const tags = sortedTags(store.data, { includeArchived: true });
-  const newName = h('input', { type: 'text', placeholder: t('tag-new-placeholder'), 'aria-label': t('tag-new') });
+  const newName = h('input', { type: 'text', placeholder: t('tag-new-placeholder'), 'data-draft': 'tag', 'aria-label': t('tag-new') });
   const add = () => {
     const name = newName.value.trim();
     if (!name) return;

@@ -30,18 +30,18 @@
       </div>
 
       <nav id="main-nav">
-        <a class="nav-item" data-view="overview"><i data-lucide="layout-dashboard"></i><span data-i18n="nav-overview"></span></a>
-        <a class="nav-item" data-view="month"><i data-lucide="calendar-days"></i><span data-i18n="nav-month"></span></a>
-        <a class="nav-item" data-view="accounts"><i data-lucide="wallet"></i><span data-i18n="nav-accounts"></span></a>
-        <a class="nav-item" data-view="templates"><i data-lucide="repeat"></i><span data-i18n="nav-templates"></span></a>
-        <a class="nav-item" data-view="analytics"><i data-lucide="chart-column"></i><span data-i18n="nav-analytics"></span></a>
-        <a class="nav-item" data-view="goals"><i data-lucide="target"></i><span data-i18n="nav-goals"></span></a>
-        <a class="nav-item" data-view="debts"><i data-lucide="landmark"></i><span data-i18n="nav-debts"></span></a>
-        <a class="nav-item" data-view="help"><i data-lucide="book-open"></i><span data-i18n="nav-help"></span></a>
-        <a class="nav-item" data-view="settings"><i data-lucide="settings"></i><span data-i18n="nav-settings"></span></a>
+        <a class="nav-item" data-view="overview" data-i18n-title="nav-overview"><i data-lucide="layout-dashboard"></i><span data-i18n="nav-overview"></span></a>
+        <a class="nav-item" data-view="month" data-i18n-title="nav-month"><i data-lucide="calendar-days"></i><span data-i18n="nav-month"></span></a>
+        <a class="nav-item" data-view="accounts" data-i18n-title="nav-accounts"><i data-lucide="wallet"></i><span data-i18n="nav-accounts"></span></a>
+        <a class="nav-item" data-view="templates" data-i18n-title="nav-templates"><i data-lucide="repeat"></i><span data-i18n="nav-templates"></span></a>
+        <a class="nav-item" data-view="analytics" data-i18n-title="nav-analytics"><i data-lucide="chart-column"></i><span data-i18n="nav-analytics"></span></a>
+        <a class="nav-item" data-view="goals" data-i18n-title="nav-goals"><i data-lucide="target"></i><span data-i18n="nav-goals"></span></a>
+        <a class="nav-item" data-view="debts" data-i18n-title="nav-debts"><i data-lucide="landmark"></i><span data-i18n="nav-debts"></span></a>
+        <a class="nav-item" data-view="help" data-i18n-title="nav-help"><i data-lucide="book-open"></i><span data-i18n="nav-help"></span></a>
+        <a class="nav-item" data-view="settings" data-i18n-title="nav-settings"><i data-lucide="settings"></i><span data-i18n="nav-settings"></span></a>
       </nav>
 
-      <button class="btn btn-primary quick-add-btn" id="quick-add-btn" type="button">
+      <button class="btn btn-primary quick-add-btn" id="quick-add-btn" type="button" data-i18n-title="quick-add">
         <i data-lucide="plus"></i><span data-i18n="quick-add"></span>
       </button>
 
@@ -58,7 +58,8 @@
     </aside>
 
     <main>
-      <div id="sync-banner" class="sync-banner" role="alert" hidden></div>
+      <div id="load-error-banner" class="sync-banner load-error-banner" role="alert" hidden></div>
+        <div id="sync-banner" class="sync-banner" role="alert" hidden></div>
       <div id="update-banner" class="update-banner" role="status" hidden></div>
       <section id="view-overview" class="view-panel"></section>
       <section id="view-month" class="view-panel"></section>

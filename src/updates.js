@@ -26,6 +26,8 @@ export function updatesAvailable() {
 
 export async function checkForUpdates({ manual = false } = {}) {
   if (!bridge) return null;
+  // A download under way or waiting to be installed is not started over.
+  if (['checking', 'downloading', 'ready', 'installing', 'manual'].includes(updateState.phase)) return updateState.last;
   updateState.phase = 'checking';
   notify();
   const result = await bridge.check();

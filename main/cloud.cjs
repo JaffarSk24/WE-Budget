@@ -22,7 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { signInPage } = require('./signin-page.cjs');
-const { DRIVE_SCOPE, grantsDrive, isInsufficientScope, pendingSignIn, PLAIN_NAME, ENCRYPTED_NAME, pickMain } = require('./cloud-utils.cjs');
+const { DRIVE_SCOPE, grantsDrive, isInsufficientScope, pendingSignIn, PLAIN_NAME, ENCRYPTED_NAME, pickMain, copyName, pickCopies } = require('./cloud-utils.cjs');
 
 const SCOPES = [
   DRIVE_SCOPE,
@@ -191,25 +191,27 @@ class Cloud {
   // granted earlier are kept (include_granted_scopes).
   login(lang = 'en', { calendar = false } = {}) {
     if (!this.isConfigured()) return Promise.resolve({ ok: false, error: 'not_configured' });
-    if (this.server) {
-      try { this.server.close(); } catch (e) { /* an earlier attempt */ }
-      this.server = null;
-    }
+    this.cancelLogin();
     const verifier = crypto.randomBytes(32).toString('base64url');
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
     const state = crypto.randomBytes(16).toString('hex');
 
     return new Promise((resolve) => {
+      // Everything here belongs to this attempt: a later one has a server
+      // and a time limit of its own.
       let settled = false;
+      let timer = null;
       const finish = (result) => {
         if (settled) return;
         settled = true;
-        try { if (this.server) this.server.close(); } catch (e) { /* already closed */ }
-        this.server = null;
+        clearTimeout(timer);
+        try { server.close(); } catch (e) { /* already closed */ }
+        if (this.endLogin === finish) this.endLogin = null;
         resolve(result);
       };
+      this.endLogin = finish;
 
-      this.server = http.createServer(async (req, res) => {
+      const server = http.createServer(async (req, res) => {
         const url = new URL(req.url, 'http://127.0.0.1');
         if (url.pathname !== '/callback') {
           res.writeHead(404).end();
@@ -223,7 +225,7 @@ class Cloud {
           finish({ ok: false, error: error || 'invalid_response' });
           return;
         }
-        const redirectUri = `http://127.0.0.1:${this.server.address().port}/callback`;
+        const redirectUri = `http://127.0.0.1:${server.address().port}/callback`;
         try {
           const tokenData = await this.requestTokens({
             grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirectUri
@@ -259,10 +261,10 @@ class Cloud {
           finish({ ok: false, error: e.message, offline: isNetworkError(e) });
         }
       });
-      this.server.on('error', (e) => finish({ ok: false, error: e.message }));
+      server.on('error', (e) => finish({ ok: false, error: e.message }));
       // Port 0: any free port; Google accepts any loopback port for desktop clients.
-      this.server.listen(0, '127.0.0.1', () => {
-        const redirectUri = `http://127.0.0.1:${this.server.address().port}/callback`;
+      server.listen(0, '127.0.0.1', () => {
+        const redirectUri = `http://127.0.0.1:${server.address().port}/callback`;
         const authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
           client_id: this.credentials.clientId,
           redirect_uri: redirectUri,
@@ -278,15 +280,12 @@ class Cloud {
         shell.openExternal(authUrl);
       });
       // A browser tab left open must not keep a local server alive forever.
-      setTimeout(() => finish({ ok: false, error: 'timeout' }), 5 * 60 * 1000);
+      timer = setTimeout(() => finish({ ok: false, error: 'timeout' }), 5 * 60 * 1000);
     });
   }
 
   cancelLogin() {
-    if (this.server) {
-      try { this.server.close(); } catch (e) { /* already closed */ }
-      this.server = null;
-    }
+    if (this.endLogin) this.endLogin({ ok: false, error: 'cancelled' });
   }
 
   async requestTokens(params) {
@@ -439,6 +438,14 @@ class Cloud {
     return this.guard(async () => pickMain(await this.listFiles()));
   }
 
+  // The dated copies in the same folder (see saveCopy in src/sync/engine.js).
+  copies() {
+    return this.guard(async () => {
+      const res = await this.api(`${DRIVE}/files?spaces=appDataFolder&q=trashed%3Dfalse&pageSize=200&fields=files(id,name,modifiedTime)`);
+      return { copies: pickCopies((await res.json()).files) };
+    });
+  }
+
   download(fileId) {
     return this.guard(async () => {
       const meta = await (await this.api(`${DRIVE}/files/${fileId}?fields=id,version`)).json();
@@ -454,12 +461,13 @@ class Cloud {
   // encrypted name. Writing over an existing file also sets its name, so
   // turning encryption on or off renames the one file in the same request
   // and there is never a moment with two budgets in the cloud.
-  upload(content, fileId = null, encrypted = false) {
+  // `copyDay`: the content is that day's dated copy, not the budget file.
+  upload(content, fileId = null, encrypted = false, copyDay = null) {
     return this.guard(async () => {
       if (typeof content !== 'string' || !content) throw new Error('empty_upload');
       JSON.parse(content);
       const body = zlib.gzipSync(Buffer.from(content, 'utf8'));
-      const name = encrypted ? ENCRYPTED_NAME : PLAIN_NAME;
+      const name = copyDay ? copyName(copyDay, encrypted) : encrypted ? ENCRYPTED_NAME : PLAIN_NAME;
       const multipart = (metadata) => {
         const boundary = 'we-budget-' + crypto.randomBytes(8).toString('hex');
         return {

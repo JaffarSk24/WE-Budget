@@ -9,7 +9,7 @@
 //    touch account balances.
 
 import { live, makeSchedule } from './model.js';
-import { addDays, addMonthsToMonth, dayInMonth, daysBetween, firstDayOfMonth, lastDayOfMonth, monthOf } from './dates.js';
+import { addDays, addMonthsToMonth, dayInMonth, daysBetween, firstDayOfMonth, lastDayOfMonth, monthOf, monthsBetween } from './dates.js';
 import { nextOccurrence, occurrences, pendingGeneration } from './schedule.js';
 import { categoryParts } from './splits.js';
 
@@ -691,11 +691,14 @@ export function categoryBreakdown(data, fromDay, toDay, type = 'expense') {
 }
 
 // Average per month of each category over the `n` full months before
-// `month` (the month in progress would pull the average down).
+// `month` (the month in progress would pull the average down). A budget
+// younger than that is averaged over the months it has.
 export function categoryAverages(data, month, n, type = 'expense') {
+  const first = firstFlowMonth(data);
+  const months = Math.min(n, first ? Math.max(1, monthsBetween(first, month)) : n);
   const from = firstDayOfMonth(addMonthsToMonth(month, -n));
   const to = lastDayOfMonth(addMonthsToMonth(month, -1));
-  return new Map(categoryBreakdown(data, from, to, type).map(r => [r.categoryId, Math.round(r.amount / n)]));
+  return new Map(categoryBreakdown(data, from, to, type).map(r => [r.categoryId, Math.round(r.amount / months)]));
 }
 
 // The first month with any real income or expense: where "all history"

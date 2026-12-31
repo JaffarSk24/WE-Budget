@@ -27,7 +27,9 @@ function sourceBadge(source) {
 function apply(patches, message) {
   const snap = store.snapshot();
   store.applyPatches(patches, { source: 'restore' });
-  showToast(message, { type: 'success', actionLabel: t('undo'), onAction: () => store.restore(snap) });
+  // A recurring payment taken back needs its future payments again.
+  store.generate();
+  showToast(message, { type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap) });
 }
 
 function fieldList(item) {

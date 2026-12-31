@@ -73,5 +73,7 @@ describe('analytics', () => {
     expect(avg.get(rent.id)).toBe(90000);
     expect(avg.get(food.id)).toBe(15000);
     expect(firstFlowMonth(data)).toBe('2026-07');
+    // Two months of history are not spread over twelve.
+    expect(categoryAverages(data, '2026-09', 12).get(rent.id)).toBe(90000);
   });
 });

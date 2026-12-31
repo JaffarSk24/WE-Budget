@@ -11,9 +11,17 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('weStorage', {
   // Synchronous read at startup: the store initializes before the first render.
-  load: () => ipcRenderer.sendSync('storage:load'),
+  // A file that exists but cannot be read is an error, not an empty budget.
+  load: () => {
+    const result = ipcRenderer.sendSync('storage:load');
+    if (result && result.error) throw new Error(result.error);
+    return result;
+  },
   save: (json) => ipcRenderer.send('storage:save', json),
   backupsFolder: () => ipcRenderer.invoke('storage:open-backups'),
+  // The copies in the backups folder, and the text of one of them.
+  backups: () => ipcRenderer.invoke('storage:list-backups'),
+  readBackup: (name) => ipcRenderer.invoke('storage:read-backup', name),
   keepCopy: (tag, json) => ipcRenderer.send('storage:keep-copy', tag, json)
 });
 
@@ -26,7 +34,9 @@ contextBridge.exposeInMainWorld('weCloud', {
   setState: (patch) => ipcRenderer.invoke('cloud:set-state', patch),
   meta: () => ipcRenderer.invoke('cloud:meta'),
   download: (fileId) => ipcRenderer.invoke('cloud:download', fileId),
-  upload: (content, fileId, encrypted) => ipcRenderer.invoke('cloud:upload', content, fileId, encrypted),
+  // With `copyDay` the content is stored as the dated copy of that day.
+  upload: (content, fileId, encrypted, copyDay) => ipcRenderer.invoke('cloud:upload', content, fileId, encrypted, copyDay),
+  copies: () => ipcRenderer.invoke('cloud:copies'),
   // The encryption key of this device, kept sealed by the system keychain.
   getKey: () => ipcRenderer.invoke('cloud:get-key'),
   setKey: (value) => ipcRenderer.invoke('cloud:set-key', value),

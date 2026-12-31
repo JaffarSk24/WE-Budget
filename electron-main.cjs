@@ -4,6 +4,7 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 const cloud = require('./main/cloud.cjs');
 const updater = require('./main/updater.cjs');
+const { listBackups, parseBackupName } = require('./main/backups.cjs');
 
 let viteProcess = null;
 let mainWindow = null;
@@ -23,6 +24,12 @@ const DEV_PORT = 3010;
 // run (named after package.json) and the installed app (named after the
 // product) would each keep their own budget.
 app.setPath('userData', process.env.WE_BUDGET_USER_DATA || path.join(app.getPath('appData'), APP_NAME));
+
+// One running app per data folder: two windows of their own would each write
+// their copy of the budget over the other's. Starting the app again brings
+// the open window forward.
+if (!app.requestSingleInstanceLock()) app.exit(0);
+app.on('second-instance', () => showMainWindow());
 
 // Custom app:// scheme instead of a local HTTP server: a stable origin and no
 // open port.
@@ -56,6 +63,7 @@ function makeDailyBackup() {
     fs.mkdirSync(backupsDir(), { recursive: true });
     const dest = path.join(backupsDir(), `we-budget-data-${localDayStamp()}.json`);
     if (fs.existsSync(dest)) return;
+    if (!isJson(fs.readFileSync(src, 'utf8'))) return; // kept as a damaged file instead
     fs.copyFileSync(src, dest);
     const daily = fs.readdirSync(backupsDir())
       .filter(f => /^we-budget-data-\d{4}-\d{2}-\d{2}\.json$/.test(f))
@@ -109,12 +117,16 @@ function looksLikeFullReplace(prevJson, nextJson) {
   }
 }
 
+function isJson(text) {
+  try { JSON.parse(text); return true; } catch (e) { return false; }
+}
+
 function initStorageIpc() {
   ipcMain.on('storage:load', (event) => {
     try {
       event.returnValue = fs.readFileSync(dataFilePath(), 'utf8');
     } catch (e) {
-      event.returnValue = null;
+      event.returnValue = e.code === 'ENOENT' ? null : { error: e.message };
     }
   });
 
@@ -126,6 +138,7 @@ function initStorageIpc() {
       let prev = null;
       try { prev = fs.readFileSync(dataFilePath(), 'utf8'); } catch (e) { /* first save */ }
       if (prev && looksLikeFullReplace(prev, json)) snapshotDataFile('before-replace');
+      else if (prev && !isJson(prev)) snapshotDataFile('damaged');
       saveDataFile(json);
     } catch (e) {
       console.error('Failed to save data file:', e);
@@ -141,6 +154,25 @@ function initStorageIpc() {
       fs.writeFileSync(path.join(backupsDir(), `we-budget-data-${tag}-${localTimeStamp()}.json`), json, 'utf8');
     } catch (e) {
       console.error('Could not keep a copy:', e);
+    }
+  });
+
+  // The copies to restore from, and one of them read. Only names of copies
+  // are accepted: the page cannot ask for any other file.
+  ipcMain.handle('storage:list-backups', () => {
+    try {
+      return listBackups(fs.readdirSync(backupsDir()));
+    } catch (e) {
+      return [];
+    }
+  });
+  ipcMain.handle('storage:read-backup', (_event, name) => {
+    const backup = parseBackupName(name);
+    if (!backup) return null;
+    try {
+      return fs.readFileSync(path.join(backupsDir(), backup.name), 'utf8');
+    } catch (e) {
+      return null;
     }
   });
 
@@ -163,7 +195,8 @@ function initCloudIpc() {
   ipcMain.handle('cloud:set-state', (_e, patch) => cloud.setState(patch || {}));
   ipcMain.handle('cloud:meta', () => cloud.meta());
   ipcMain.handle('cloud:download', (_e, fileId) => cloud.download(fileId));
-  ipcMain.handle('cloud:upload', (_e, content, fileId, encrypted) => cloud.upload(content, fileId, encrypted === true));
+  ipcMain.handle('cloud:upload', (_e, content, fileId, encrypted, copyDay) => cloud.upload(content, fileId, encrypted === true, copyDay));
+  ipcMain.handle('cloud:copies', () => cloud.copies());
   ipcMain.handle('cloud:get-key', () => cloud.getKey());
   ipcMain.handle('cloud:set-key', (_e, value) => cloud.setKey(value));
   ipcMain.handle('cloud:forget-key', () => cloud.forgetKey());
@@ -296,6 +329,7 @@ function updateTray(state) {
 
 function showMainWindow() {
   if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
   } else if (lastUrl) {

@@ -4,7 +4,7 @@
 // the bank balance at the end is checked in the one reconciliation dialog
 // (src/balances.js), never here.
 
-import { store } from './store.js';
+import { Store, store } from './store.js';
 import { t, flowArrow } from './i18n.js';
 import { showToast } from './toast.js';
 import { h, clear, icon, money, openModal, selectEl, categoryOptions, refreshIcons, badge, lang } from './ui.js';
@@ -22,6 +22,7 @@ import { openBalancesModal } from './balances.js';
 import { ruleFromRow } from './views/rules.js';
 
 const PREVIEW_ROWS = 6;
+const SKIPPED_SHOWN = 100;
 const ACTIONS = ['match', 'new', 'recorded', 'skip'];
 
 function topAccounts() {
@@ -37,6 +38,19 @@ function button(label, kind, onClick, { disabled = false, iconName = null } = {}
   }, iconName ? icon(iconName) : null, label);
   if (kind === 'primary') btn.dataset.primary = '1';
   return btn;
+}
+
+// The lines of the file that did not become payments, each with its reason:
+// a payment missing here must be found, not guessed.
+function skippedRows(skipped) {
+  if (!skipped.length) return null;
+  return h('details', { class: 'import-skipped' },
+    h('summary', {}, t('import-skipped', { n: skipped.length })),
+    h('div', { class: 'import-skipped-list' }, skipped.slice(0, SKIPPED_SHOWN).map(s => h('div', { class: 'import-skipped-row' },
+      h('div', { class: 'import-skipped-why' }, t('import-line', { n: s.line }), ': ',
+        t(`import-skip-${s.reason}${s.reason !== 'zero' && !s.value ? '-empty' : ''}`, { value: s.value })),
+      h('div', { class: 'muted small' }, s.text))),
+    skipped.length > SKIPPED_SHOWN ? h('p', { class: 'field-hint' }, t('import-skipped-more', { n: skipped.length - SKIPPED_SHOWN })) : null));
 }
 
 export function openStatementImport({ accountId = null } = {}) {
@@ -57,6 +71,8 @@ export function openStatementImport({ accountId = null } = {}) {
     title: t('import-title'),
     wide: true,
     className: 'import-modal',
+    // A chosen file with its columns and decisions, not applied yet.
+    unsaved: () => Boolean(state.text) && !state.applied,
     body,
     // The footer is filled by each step.
     actions: [{ label: t('cancel'), onClick: (m) => m.close() }]
@@ -75,9 +91,9 @@ export function openStatementImport({ accountId = null } = {}) {
   // ---------- step 1: account and file ----------
 
   function stepFile() {
-    const account = selectEl(tops.map(a => ({ value: a.id, label: a.name })), state.accountId);
+    const account = selectEl(tops.map(a => ({ value: a.id, label: a.name })), state.accountId, { 'aria-label': t('field-account') });
     account.addEventListener('change', () => { state.accountId = account.value; });
-    const input = h('input', { type: 'file', accept: '.csv,.txt,text/csv', class: 'visually-hidden', tabindex: '-1' });
+    const input = h('input', { type: 'file', accept: '.csv,.txt,text/csv', class: 'visually-hidden', tabindex: '-1', 'aria-hidden': 'true' });
     const name = h('span', { class: 'import-file-name muted' }, state.file ? state.file.name : t('import-no-file'));
     input.addEventListener('change', async () => {
       const file = input.files && input.files[0];
@@ -146,10 +162,9 @@ export function openStatementImport({ accountId = null } = {}) {
         h('p', {}, icon('info'), h('span', {}, t(`import-preset-${preset}`))),
         state.encoding !== 'utf-8' ? h('p', { class: 'field-hint' }, t('import-encoding', { encoding: state.encoding })) : null,
         h('p', { class: 'field-hint' }, [
-          t('import-rows-found', { n: read.rows.length }),
-          read.invalid ? t('import-rows-invalid', { n: read.invalid }) : null,
-          read.pending ? t('import-rows-pending', { n: read.pending }) : null
-        ].filter(Boolean).join(' · '))
+          t('import-rows-found', { n: read.rows.length })
+        ].join(' · ')),
+        mappingComplete(state.mapping) ? skippedRows(read.skipped) : null
       ].filter(Boolean));
       if (!mappingComplete(state.mapping)) {
         preview.append(h('p', { class: 'banner banner-warning' }, icon('alert-triangle'), h('span', {}, t('import-need-columns'))));
@@ -169,7 +184,7 @@ export function openStatementImport({ accountId = null } = {}) {
     };
 
     const selects = MAPPING_FIELDS.map(f => {
-      const sel = selectEl(columnOptions, String(state.mapping[f] ?? -1));
+      const sel = selectEl(columnOptions, String(state.mapping[f] ?? -1), { 'aria-label': t(`import-col-${f}`) });
       sel.addEventListener('change', () => {
         state.mapping = { ...state.mapping, [f]: Number(sel.value) };
         // A single amount column and separate debit / credit columns
@@ -358,6 +373,7 @@ export function openStatementImport({ accountId = null } = {}) {
     show(
       h('p', { class: 'field-hint' }, t('import-review-hint', { name: account ? account.name : '' })),
       totals,
+      skippedRows(state.read.skipped),
       list);
     footer(button(t('back'), 'secondary', stepMapping), apply);
     renderList();
@@ -386,13 +402,14 @@ export function openStatementImport({ accountId = null } = {}) {
         Object.assign(e, fitSplits(e));
       });
       data.settings.importMappings = { ...(data.settings.importMappings || {}), [accountId]: saved };
-      data.settings.updatedAt = now;
+      Store.stampSettings(data.settings, ['importMappings'], now);
     }, { source: 'import' });
     // Planned payments marked done can move saving-ahead goals on.
     store.followSaveAhead();
     showToast(t('toast-imported', { matched: counts.match, added: counts.new }), {
-      type: 'success', duration: 10000, actionLabel: t('undo'), onAction: () => store.restore(snap)
+      type: 'success', duration: 10000, actionLabel: t('undo'), onAction: store.undoSince(snap)
     });
+    state.applied = true;
     const bank = lastBalance(state.rows);
     if (!bank) {
       modal.close();
