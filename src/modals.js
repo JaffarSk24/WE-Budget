@@ -6,11 +6,12 @@ import { t } from './i18n.js';
 import { showToast } from './toast.js';
 import {
   h, clear, field, selectEl, moneyInput, openModal, money, accountOptions, accountLabel,
-  categoryOptions, pickOption, icon, refreshIcons, confirmDialog, lang
+  categoryOptions, pickOption, icon, refreshIcons, confirmDialog, lang, isTouch
 } from './ui.js';
 import { makeAccount, makeEntry, makeTemplate, nowIso, live } from './model.js';
 import { todayKey, isDayKey, formatDay, formatDayYear, monthOf, addDays } from './dates.js';
 import { accountSummaries, canSaveAhead, categorySpentInMonth, effectiveLimit, saveAheadGoal } from './ledger.js';
+import { amountMayContinue } from './schedule.js';
 import { openSaveAheadModal, stopSaveAhead } from './views/save-ahead.js';
 import { applyRules } from './rules.js';
 import { allocationCandidates, defaultAllocationEnd, planForSelection, suggestAllocation } from './allocation.js';
@@ -75,6 +76,31 @@ export function withUndo(message, action) {
   const text = typeof message === 'function' ? message(result) : message;
   showToast(text, { type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap) });
   return result;
+}
+
+// After a new amount was saved for one payment of a recurring one: is it the
+// new price? The payment itself is already saved, so closing the question
+// leaves the later payments as they are.
+export function askAmountFromNowOn(entryId) {
+  const entry = store.find('entries', entryId);
+  if (!entry || !amountMayContinue(store.data, entry)) return;
+  const template = store.find('templates', entry.templateId);
+  openModal({
+    title: t('recur-amount-title'),
+    className: 'recur-amount-modal',
+    body: h('p', { class: 'confirm-text' }, t('recur-amount-text', {
+      name: template.title || entry.title || t('untitled'), old: money(template.amount), amount: money(entry.amount)
+    })),
+    actions: [
+      {
+        label: t('recur-amount-all'), onClick: (m) => {
+          withUndo(t('toast-recur-amount', { amount: money(entry.amount) }), () => { store.setAmountFrom(entry.id, entry.amount); });
+          m.close();
+        }
+      },
+      { label: t('recur-amount-one'), kind: 'primary', onClick: (m) => m.close() }
+    ]
+  });
 }
 
 // ---------- entry ----------
@@ -152,7 +178,7 @@ export function openEntryModal(entry = null, defaults = {}) {
     entry && entry.isAdjustment ? h('p', { class: 'field-hint' }, t('entry-is-adjustment')) : null
   );
   syncType();
-  if (isNew) setTimeout(() => amount.focus(), 40);
+  if (isNew && !isTouch()) setTimeout(() => amount.focus(), 40);
 
   const actions = [];
   if (!isNew) {
@@ -194,7 +220,11 @@ export function openEntryModal(entry = null, defaults = {}) {
         store.addEntry(makeEntry({ ...patch, plannedAmount: cents }));
         showToast(t('toast-entry-added'), { type: 'success' });
       } else {
+        const changed = cents !== entry.amount;
         store.saveEntry(entry.id, patch);
+        m.close();
+        if (changed) askAmountFromNowOn(entry.id);
+        return true;
       }
       m.close();
       return true;

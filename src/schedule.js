@@ -152,6 +152,22 @@ export function pendingGeneration(data, today, horizon) {
   return { entries, marks };
 }
 
+// Whether a new amount typed into a payment may be the new price of the
+// recurring payment, so the person is asked. Not for a zero row of a month
+// in which nothing is due, not for the actual amount of an estimated
+// payment (it differs every time), and not for old payments that were
+// followed by paid ones.
+export function amountMayContinue(data, entry) {
+  const template = entry.templateId ? live(data.templates).find(t => t.id === entry.templateId) : null;
+  if (!template || !template.active || template.schedule.freq === 'once') return false;
+  if (entry.type !== template.type || entry.status === 'cancelled' || entry.amount === template.amount) return false;
+  if (entry.status === 'done' && template.amountIsEstimate) return false;
+  const day = entry.occurrence || entry.date;
+  if (!isDueOn(template.schedule, day)) return false;
+  if (template.schedule.endDate && template.schedule.endDate <= day) return false;
+  return !live(data.entries).some(e => e.templateId === template.id && e.status === 'done' && (e.occurrence || e.date) > day);
+}
+
 // Future open entries of a template, the ones that follow its edits.
 export function futureOpenEntries(data, templateId, today) {
   return live(data.entries).filter(e =>

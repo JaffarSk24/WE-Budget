@@ -10,7 +10,7 @@ import { showToast } from '../toast.js';
 import { accountRunning, budgetFlow, frozenAccounts, monthRows, monthSummary, overdueEntries } from '../ledger.js';
 import { addMonthsToMonth, formatDay, formatMonth, formatWeekdayShort, monthOf, todayKey, firstDayOfMonth, lastDayOfMonth } from '../dates.js';
 import { statusButton, reserveButton, toggleDone, toggleReserve, cancelEntry, deleteEntry, entryListItem } from '../actions.js';
-import { openEntryModal, openAllocationModal, openBulkDateModal, openBulkAccountModal, withUndo } from '../modals.js';
+import { askAmountFromNowOn, openEntryModal, openAllocationModal, openBulkDateModal, openBulkAccountModal, withUndo } from '../modals.js';
 import { live } from '../model.js';
 import { categoryLabel } from '../split-editor.js';
 import { tagChips, tagFilterOptions, openBulkTagModal } from '../tag-ui.js';
@@ -551,6 +551,7 @@ function inlineAmount(e) {
         if (cents === null || cents < 0) showToast(t('err-amount'), { type: 'error' });
         else if (cents !== e.amount) {
           store.update('entries', e.id, { amount: cents });
+          askAmountFromNowOn(e.id);
           return;
         }
       }
