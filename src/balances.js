@@ -165,7 +165,7 @@ export function openBalancesModal({ focusAccountId = null } = {}) {
           showToast(result.adjusted
             ? t('toast-balances', { n: result.checked, amount: money(result.total, { signed: true }) })
             : t('toast-balances-match', { n: result.checked }), {
-            type: 'success', duration: 8000, actionLabel: t('undo'), onAction: () => store.restore(snap)
+            type: 'success', duration: 8000, actionLabel: t('undo'), onAction: store.undoSince(snap)
           });
           m.close();
           return true;

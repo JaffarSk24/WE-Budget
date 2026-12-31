@@ -64,10 +64,12 @@ function fail(message) {
   return false;
 }
 
+// `message` may be a function of the action's result (how many changed).
 export function withUndo(message, action) {
   const snap = store.snapshot();
   const result = action();
-  showToast(message, { type: 'success', actionLabel: t('undo'), onAction: () => store.restore(snap) });
+  const text = typeof message === 'function' ? message(result) : message;
+  showToast(text, { type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap) });
   return result;
 }
 
@@ -181,14 +183,13 @@ export function openEntryModal(entry = null, defaults = {}) {
         note: note.value.trim()
       };
       if (debt) patch.debtId = type === 'transfer' ? null : (debt.value || null);
-      if (patch.status === 'done' && (!entry || entry.status !== 'done')) patch.doneAt = nowIso();
-      if (patch.status === 'reserved' && (!entry || entry.status !== 'reserved')) patch.reservedAt = nowIso();
-      if (patch.status === 'planned') { patch.doneAt = null; patch.reservedAt = null; patch.allocationId = null; }
       if (isNew) {
-        store.add('entries', makeEntry({ ...patch, plannedAmount: cents }));
+        if (patch.status === 'done') patch.doneAt = nowIso();
+        if (patch.status === 'reserved') patch.reservedAt = nowIso();
+        store.addEntry(makeEntry({ ...patch, plannedAmount: cents }));
         showToast(t('toast-entry-added'), { type: 'success' });
       } else {
-        store.update('entries', entry.id, patch);
+        store.saveEntry(entry.id, patch);
       }
       m.close();
       return true;
@@ -228,7 +229,7 @@ export function openBulkDateModal(ids) {
           if (mode === 'set' && !isDayKey(date.value)) return fail(t('err-date'));
           const shift = Math.trunc(Number(days.value));
           if (mode === 'shift' && (!Number.isFinite(shift) || shift === 0)) return fail(t('err-days'));
-          withUndo(t('toast-bulk-moved', { n: entries.length }), () =>
+          withUndo((n) => t('toast-bulk-moved', { n }), () =>
             store.bulkUpdate(entries.map(e => e.id), (e) => ({ date: mode === 'set' ? date.value : addDays(e.date, shift) })));
           m.close();
           return true;
@@ -255,7 +256,7 @@ export function openBulkAccountModal(ids) {
       {
         label: t('save'), kind: 'primary', onClick: (m) => {
           if (!account.value) return fail(t('err-account'));
-          withUndo(t('toast-bulk-account', { n: entries.length }), () =>
+          withUndo((n) => t('toast-bulk-account', { n }), () =>
             store.bulkUpdate(entries.map(e => e.id), { accountId: account.value }));
           m.close();
           return true;

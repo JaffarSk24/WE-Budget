@@ -391,7 +391,7 @@ export function openStatementImport({ accountId = null } = {}) {
     // Planned payments marked done can move saving-ahead goals on.
     store.followSaveAhead();
     showToast(t('toast-imported', { matched: counts.match, added: counts.new }), {
-      type: 'success', duration: 10000, actionLabel: t('undo'), onAction: () => store.restore(snap)
+      type: 'success', duration: 10000, actionLabel: t('undo'), onAction: store.undoSince(snap)
     });
     const bank = lastBalance(state.rows);
     if (!bank) {

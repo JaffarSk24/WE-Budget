@@ -64,6 +64,13 @@ export function generationHorizon(today, months) {
   return lastDayOfMonth(addMonthsToMonth(monthOf(today), months));
 }
 
+// The stretch of time one payment of a schedule stands for: a month, for
+// weekly payments the week (by its Monday), for yearly ones the year.
+export function schedulePeriod(schedule, day) {
+  if (schedule.freq === 'weekly') return addDays(day, -weekdayIndex(day));
+  return schedule.freq === 'yearly' ? day.slice(0, 4) : monthOf(day);
+}
+
 // Whether a payment is due in the month of `day`. Only every-N-months
 // schedules that show the other months as zero rows have months that are not.
 export function isDueOn(schedule, day) {

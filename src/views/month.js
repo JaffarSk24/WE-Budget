@@ -106,7 +106,9 @@ function checkedEntries() {
 function bulk(messageKey, action) {
   const ids = checkedEntries().map(e => e.id);
   if (!ids.length) return;
-  withUndo(t(messageKey, { n: ids.length }), () => action(ids));
+  // Not every ticked row may take the action (income cannot be set aside);
+  // the message tells how many did.
+  withUndo((n) => (n ? t(messageKey, { n }) : t('bulk-nothing')), () => action(ids));
 }
 
 function selectionBar() {

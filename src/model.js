@@ -166,7 +166,7 @@ export function makeEntry(f = {}) {
     // of the bank row, so importing the same statement again finds it.
     importKey: f.importKey || null,
     // On a transfer: the payment it moved money into an envelope for, when
-    // that payment was set aside right in its row (see Store.fund).
+    // that payment was set aside right in its row (see Store.syncFunding).
     fundingFor: f.fundingFor || null,
     // The loan or debt this payment pays off (or the money that came back).
     debtId: f.debtId || null,

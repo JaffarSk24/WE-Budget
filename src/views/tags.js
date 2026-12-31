@@ -27,7 +27,7 @@ function deleteTag(tag) {
   const { entries, templates } = tagUsage(store.data, tag.id);
   store.removeTag(tag.id);
   showToast(t('toast-tag-deleted', { name: tag.name, n: entries + templates }), {
-    type: 'success', actionLabel: t('undo'), onAction: () => store.restore(snap)
+    type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap)
   });
 }
 

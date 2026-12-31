@@ -94,7 +94,10 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3010,
       strictPort: true,
-      open: false
+      open: false,
+      // Dependencies may live in node_modules.nosync (kept out of iCloud);
+      // Vite only knows to leave a folder called node_modules alone.
+      watch: { ignored: ['**/node_modules.nosync/**', '**/.claude/**'] }
     }
   };
 });

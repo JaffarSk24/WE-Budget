@@ -377,7 +377,7 @@ export function renderSettings(root) {
         const snap = store.snapshot();
         store.replaceAll(parsed, { source: 'restore' });
         store.generate();
-        showToast(t('toast-restored'), { type: 'success', actionLabel: t('undo'), onAction: () => store.restore(snap) });
+        showToast(t('toast-restored'), { type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap) });
       }
     }, icon('upload'), t('restore')), t('backup-restore-hint')),
     journalRow(),
@@ -393,7 +393,7 @@ export function renderSettings(root) {
         }
         const snap = store.snapshot();
         store.replaceAll(buildDemo(todayKey(), lang()));
-        showToast(t('toast-demo'), { type: 'success', actionLabel: t('undo'), onAction: () => store.restore(snap) });
+        showToast(t('toast-demo'), { type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap) });
       }
     }, icon('sparkles'), t('demo-load-btn')), t('demo-load-hint')),
     settingRow(t('reset-all'), h('button', {
@@ -402,7 +402,7 @@ export function renderSettings(root) {
         if (!ok) return;
         const snap = store.snapshot();
         store.replaceAll({ settings: { language: s.language, theme: s.theme } });
-        showToast(t('toast-reset'), { type: 'success', actionLabel: t('undo'), onAction: () => store.restore(snap) });
+        showToast(t('toast-reset'), { type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap) });
       }
     }, icon('trash-2'), t('reset-all-btn')), t('reset-all-hint'))), 'data'));
 
