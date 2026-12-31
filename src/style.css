@@ -687,6 +687,8 @@ textarea:focus {
   inset-inline-start: 0;
   width: 100%;
   height: 100vh;
+  /* The part of the screen the browser's own bars leave free. */
+  height: 100dvh;
   background-color: rgba(5, 6, 10, 0.8);
   backdrop-filter: blur(8px);
   z-index: 1000;
@@ -1258,6 +1260,8 @@ tfoot td { font-weight: 700; border-bottom: none; padding-top: 12px; padding-bot
 .modal-body { overflow-y: auto; padding-inline-end: 4px; margin-inline-end: -4px; }
 .modal-body .form-group { margin-bottom: 0; }
 .form-stack { display: flex; flex-direction: column; gap: 14px; }
+/* A hint with nothing to say takes no room. */
+.form-stack > .field-hint:empty { display: none; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 .field-hint { font-size: 0.78rem; color: var(--text-muted); font-weight: 400; }
 .field-hint i, .field-hint svg { width: 13px; height: 13px; vertical-align: -2px; }
