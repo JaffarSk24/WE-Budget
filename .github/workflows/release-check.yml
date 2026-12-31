@@ -46,6 +46,30 @@ jobs:
         shell: pwsh
         run: ./scripts/check-windows-install.ps1 -Installer $env:INSTALLER -ExpectGoogleClient
 
+  notes:
+    name: What is new in every language
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the notes of the release with the repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${TAG:-$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)}"
+          version="${tag#v}"
+          if [ "$(printf '%s\n2.1.0\n' "$version" | sort -V | tail -1)" = 2.1.0 ]; then
+            echo "$version is from before translated notes"; exit 0
+          fi
+          mkdir expected asset
+          node scripts/release-notes.cjs "$version" expected
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern release-notes.json --dir asset \
+            || { echo "::error::The release has no release-notes.json"; exit 1; }
+          cmp expected/release-notes.json asset/release-notes.json
+          echo "Notes of $version: all languages"
+
   macos:
     name: macOS app from the release
     runs-on: macos-latest

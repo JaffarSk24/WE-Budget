@@ -182,6 +182,19 @@ if (Test-Path $policy) {
   }
 }
 try { Update-MpSignature } catch { Warn "Defender signatures were not updated: $($_.Exception.Message)" }
+
+# The update restarts the Defender service, and until it is back every
+# question to it fails (0x800106ba).
+$ready = $false
+foreach ($attempt in 1..36) {
+  try {
+    Get-MpPreference | Out-Null
+    if ((Get-MpComputerStatus).AMServiceEnabled) { $ready = $true; break }
+  } catch { Write-Host "Defender is not back yet: $($_.Exception.Message)" }
+  Start-Service WinDefend -ErrorAction SilentlyContinue
+  Start-Sleep -Seconds 5
+}
+if (-not $ready) { Fail 'The Defender service did not come back within 3 minutes' }
 Start-Sleep -Seconds 10
 Get-MpPreference | Format-List DisableRealtimeMonitoring, DisableBehaviorMonitoring, DisableIOAVProtection, MAPSReporting,
   SubmitSamplesConsent, DisableBlockAtFirstSeen, PUAProtection, ExclusionPath | Out-String | Write-Host

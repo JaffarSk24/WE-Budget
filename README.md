@@ -193,7 +193,7 @@ Settings, Sync, Encrypt the file in Google Drive encrypts the copy in your Drive
 
 ## Updates
 
-On start the app checks this repository for a new release. If there is one, a banner offers to update: the app downloads the build for your system and processor, verifies its checksum, replaces itself and starts again. Before it closes it sends unsent changes to Google Drive. On Windows the installer then runs silently into the same folder.
+On start the app checks this repository for a new release. If there is one, a window tells what is new in the language of the app and a banner offers to update: the app downloads the build for your system and processor, verifies its checksum, replaces itself and starts again. Before it closes it sends unsent changes to Google Drive. On Windows the installer then runs silently into the same folder.
 
 ## Your data
 

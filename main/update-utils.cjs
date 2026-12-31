@@ -67,4 +67,26 @@ function parseChecksums(yml) {
   return result;
 }
 
-module.exports = { compareVersions, parseVersion, pickAsset, checksumsAsset, parseChecksums };
+// What is new, in every language of the app: a release carries it as
+// release-notes.json, { version, notes: { ru: 'Markdown', ... } }. Its page on
+// GitHub is in English only.
+const NOTES_ASSET = 'release-notes.json';
+
+function notesAsset(assets) {
+  return (assets || []).find(a => a && a.name === NOTES_ASSET) || null;
+}
+
+// Language code -> Markdown; {} when the file is not one or belongs to
+// another version.
+function parseNotes(text, version) {
+  try {
+    const data = JSON.parse(text);
+    if (!data || data.version !== version || !data.notes || typeof data.notes !== 'object') return {};
+    return Object.fromEntries(Object.entries(data.notes)
+      .filter(([code, md]) => /^[a-z]{2}$/.test(code) && typeof md === 'string' && md.trim()));
+  } catch (e) {
+    return {};
+  }
+}
+
+module.exports = { compareVersions, parseVersion, pickAsset, checksumsAsset, parseChecksums, NOTES_ASSET, notesAsset, parseNotes };

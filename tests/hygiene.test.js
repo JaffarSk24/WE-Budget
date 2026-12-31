@@ -16,7 +16,7 @@ function files(dir) {
 }
 
 describe('source hygiene', () => {
-  const targets = [...files('src'), ...files('tests'), ...files('scripts'), ...files('main'), ...files('site'),
+  const targets = [...files('src'), ...files('tests'), ...files('scripts'), ...files('main'), ...files('site'), ...files('release-notes'),
     ...files('.github'), 'README.md', 'TRANSLATING.md', 'index.html', 'electron-main.cjs', 'preload.cjs', 'package.json',
     'vite.config.js', 'eslint.config.js'];
 

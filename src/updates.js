@@ -4,7 +4,7 @@
 import { t } from './i18n.js';
 import { h, clear, icon, refreshIcons, openModal } from './ui.js';
 import { showToast } from './toast.js';
-import { createUpdatePopup } from './update-popup.js';
+import { createUpdatePopup, notesView, releaseNotes } from './update-popup.js';
 
 const bridge = typeof window !== 'undefined' ? window.weUpdates || null : null;
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -44,7 +44,7 @@ export async function checkForUpdates({ manual = false } = {}) {
 function showNotes(result) {
   openModal({
     title: t('update-notes-title', { version: result.latest }),
-    body: h('div', { class: 'release-notes' }, result.notes || t('update-no-notes')),
+    body: notesView(releaseNotes(result)),
     actions: [{ label: t('close'), onClick: (m) => m.close() }]
   });
 }

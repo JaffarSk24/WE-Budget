@@ -22,7 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
-const { compareVersions, pickAsset, checksumsAsset, parseChecksums } = require('./update-utils.cjs');
+const { compareVersions, pickAsset, checksumsAsset, parseChecksums, notesAsset, parseNotes } = require('./update-utils.cjs');
 
 const REPO = 'JaffarSk24/WE-Budget';
 const DEFAULT_FEED = `https://api.github.com/repos/${REPO}/releases/latest`;
@@ -73,18 +73,34 @@ async function check() {
     const sums = checksumsAsset(release.assets, process.platform);
     latest = { version, assets, sums, page: release.html_url || `https://github.com/${REPO}/releases/latest` };
     const newer = compareVersions(version, app.getVersion()) > 0;
+    const available = newer && Boolean(assets.install || assets.manual);
     return {
       ok: true,
       current: app.getVersion(),
       latest: version,
-      available: newer && Boolean(assets.install || assets.manual),
+      available,
       notes: release.body || '',
+      localNotes: available ? await fetchNotes(notesAsset(release.assets), version) : {},
       page: latest.page,
       canInstall: Boolean(assets.install) && canInstallInPlace(),
       size: (assets.install || assets.manual || {}).size || 0
     };
   } catch (e) {
     return { ok: false, error: String(e.message || e), offline: true };
+  }
+}
+
+// The notes in the app's languages. Without them the window shows the English
+// text of the release page.
+async function fetchNotes(asset, version) {
+  if (!asset || !safeUrl(asset.browser_download_url)) return {};
+  try {
+    const res = await fetch(asset.browser_download_url, {
+      headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(15000)
+    });
+    return res.ok ? parseNotes(await res.text(), version) : {};
+  } catch (e) {
+    return {};
   }
 }
 
