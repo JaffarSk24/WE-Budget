@@ -6,7 +6,7 @@
 // after "Later". "Later" (or the cross, Esc, a click outside) closes it until
 // the next start.
 
-import { t } from './i18n.js';
+import { t, currentLang } from './i18n.js';
 import { h, clear, icon, refreshIcons, openModal } from './ui.js';
 
 // The release notes up to their download section: how to install a file is
@@ -15,6 +15,13 @@ export function notesForApp(markdown) {
   const lines = String(markdown || '').split(/\r?\n/);
   const cut = lines.findIndex(l => /^\s*(\*\*|#{1,6}\s*)Downloads\b/i.test(l));
   return (cut >= 0 ? lines.slice(0, cut) : lines).join('\n').trim();
+}
+
+// What is new in the language of the app; a release without a text in it
+// shows the English one of its page.
+export function releaseNotes(result, lang = currentLang()) {
+  const local = (result && result.localNotes) || {};
+  return local[lang] || local.en || notesForApp(result && result.notes);
 }
 
 function inlineText(line) {
@@ -53,7 +60,7 @@ export function createUpdatePopup({ onUpdateChange, updateState, startDownload, 
       h('div', { class: 'update-popup-hero' }, icon('sparkles'),
         h('p', { class: 'update-popup-lead' }, t('update-available', { version: r.latest, current: r.current || '' }))),
       h('h4', { class: 'update-popup-subtitle' }, t('update-whats-new')),
-      notesView(notesForApp(r.notes)));
+      notesView(releaseNotes(r)));
     const actions = h('div', { class: 'update-popup-actions' });
     switch (updateState.phase) {
       case 'downloading': {

@@ -1568,7 +1568,6 @@ body.is-welcome aside nav, body.is-welcome .quick-add-btn, body.is-welcome .sync
 /* In this column the banner's flex-basis would set the height to nothing. */
 .update-popup-progress .update-progress { flex: none; height: 8px; }
 .btn-lg { padding: 12px 22px; font-size: 1rem; }
-.release-notes { white-space: pre-wrap; line-height: 1.55; color: var(--text-secondary); max-height: 50vh; overflow-y: auto; }
 
 /* Choosing between two budgets */
 .welcome-cloud { border-color: rgba(99, 102, 241, 0.45); }
