@@ -16,6 +16,7 @@ export const helpDe = {
   'help-hint-close': 'Nicht mehr zeigen',
   'help-phone-row-hint': 'Was die App kann und wie du sie nutzt',
   'help-tab-today': 'Heute',
+  'help-tab-month': 'Monat',
   'help-tab-accounts': 'Konten',
   'help-tab-more': 'Mehr',
 
@@ -207,7 +208,7 @@ Regeln werden von oben geprüft, der erste Treffer gewinnt; Nach oben und Nach u
 3. Prüfe jede Zeile: Laut Plan, Bereits erfasst, Neu oder Überspringen. Du kannst die Aktion ändern, eine Zeile einer anderen Zahlung zuordnen oder ihre Kategorie setzen.
 4. Drücke Übernehmen.
 
-Eine geplante Zahlung mit gleichem Betrag innerhalb von 5 Tagen (10% bei ungefähren Beträgen) wird mit Betrag und Datum der Bank als erledigt markiert. Dieselbe Datei zweimal zu importieren fügt nichts hinzu, und ein Klick macht den ganzen Import rückgängig. Hat die Datei eine Saldospalte, vergleicht die App sie mit ihrer eigenen.`,
+Eine geplante Zahlung mit gleichem Betrag innerhalb von 5 Tagen (10% bei ungefähren Beträgen) wird mit Betrag und Datum der Bank als erledigt markiert. Dieselbe Datei zweimal zu importieren fügt nichts hinzu, und ein Klick macht den ganzen Import rückgängig. Hat die Datei eine Saldospalte, vergleicht die App sie mit ihrer eigenen. Zeilen, die nicht gelesen werden konnten, stehen mit dem Grund in einer Liste.`,
 
   'help-reconcile-title': 'Abgleich mit der Bank',
   'help-reconcile-short': 'Eingeben, was die Bank zeigt, und die Differenz sehen',
@@ -281,7 +282,7 @@ Die Karte Nettovermögen in den Analysen zeigt die Summe, die Änderung im Zeitr
 
 Drücke auf dem Bildschirm Wiederkehrend Wiederkehrende Zahlung. Lege Betrag, Konto, Kategorie, Tag im Monat und die Wiederholung fest. Bei schwankenden Beträgen hake Der Betrag ist ungefähr, beim Erledigen nach dem genauen fragen an.
 
-Beim Bearbeiten aktualisiert Änderungen auf künftige Einträge anwenden, was vor dir liegt. Vergangene und erledigte Einträge ändern sich nie. Wie weit der Plan reicht, legst du in Einstellungen, Buchführung, Planungszeitraum fest.`,
+Beim Bearbeiten aktualisiert Änderungen auf künftige Einträge anwenden, was vor dir liegt. Vergangene und erledigte Einträge ändern sich nie. Wie weit der Plan reicht, legst du in Einstellungen, Buchführung, Planungszeitraum fest. Wenn du den Betrag einer einzelnen Zahlung änderst, fragt die App, ob nur diese oder auch alle folgenden geändert werden sollen.`,
 
   'help-every-n-months-title': 'Alle paar Monate',
   'help-every-n-months-short': 'Eine Zahlung alle 2, 3 oder 6 Monate, mit Nullzeilen dazwischen',
@@ -462,8 +463,10 @@ Wichtig: Ein vergessenes Passwort lässt sich nicht wiederherstellen. Niemand ka
 In Einstellungen, Daten:
 
 - Sicherung, Herunterladen: das ganze Budget in einer Datei;
-- Aus Sicherung wiederherstellen: das Budget durch eine Datei ersetzen (vorher wird eine Kopie angelegt, und die Wiederherstellung lässt sich rückgängig machen);
+- Aus Sicherung wiederherstellen: eine Kopie nach Datum von diesem Gerät oder aus Google Drive wählen oder eine Datei (die Wiederherstellung lässt sich rückgängig machen);
 - Automatische Sicherungen, Öffnen: den Ordner mit den täglichen Kopien öffnen.
+
+Mit eingeschalteter Synchronisierung liegen auch in Google Drive Kopien der letzten 14 Tage, an denen du Änderungen gesendet hast. Du findest sie auch auf dem Handy im Tab „Mehr“.
 
 Eine Wiederherstellung ist eine Änderung wie jede andere und erreicht deine anderen Geräte über die Synchronisierung.`,
 
@@ -498,7 +501,7 @@ Wenn du fertig bist, beginnt Alles löschen im selben Bereich mit einem leeren B
 2. Tippe auf Teilen, dann Zum Home-Bildschirm (Chrome: das Menü, dann Zum Startbildschirm hinzufügen).
 3. Öffne WE Budget vom Home-Bildschirm und melde dich mit demselben Google-Konto an wie am Computer.
 
-Plan, wiederkehrende Zahlungen und Konten bearbeitest du am Computer. Das Budget bleibt auf dem Handy und funktioniert offline.`,
+Der Tab „Monat“ zeigt den ganzen Plan nach Tagen, dort kannst du auch eine Zahlung hinzufügen. Solange deine Änderungen nicht in der Cloud sind, steht oben die Schaltfläche „Senden“. Wiederkehrende Zahlungen und Konten bearbeitest du am Computer. Das Budget bleibt auf dem Handy und funktioniert offline.`,
 
   'help-reminders-title': 'Erinnerungen in Google Kalender',
   'help-reminders-short': 'Eine Erinnerung an nicht markierte Zahlungen erreicht dein Handy',

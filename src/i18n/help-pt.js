@@ -16,6 +16,7 @@ export const helpPt = {
   'help-hint-close': 'Não mostrar de novo',
   'help-phone-row-hint': 'O que o app faz e como usar',
   'help-tab-today': 'Hoje',
+  'help-tab-month': 'Mês',
   'help-tab-accounts': 'Contas',
   'help-tab-more': 'Mais',
 
@@ -207,7 +208,7 @@ As regras são testadas de cima para baixo, vale a primeira que se encaixa; Move
 3. Confira cada linha: Confere com o plano, Já registrado, Novo ou Pular. Você pode mudar a ação, ligar uma linha a outro pagamento ou definir a categoria.
 4. Clique em Aplicar.
 
-Um pagamento previsto de mesmo valor em até 5 dias (10% para valores aproximados) é marcado como realizado com o valor e a data do banco. Importar o mesmo arquivo duas vezes não adiciona nada, e um clique desfaz a importação inteira. Quando o arquivo tem coluna de saldo, o app a compara com o seu.`,
+Um pagamento previsto de mesmo valor em até 5 dias (10% para valores aproximados) é marcado como realizado com o valor e a data do banco. Importar o mesmo arquivo duas vezes não adiciona nada, e um clique desfaz a importação inteira. Quando o arquivo tem coluna de saldo, o app a compara com o seu. As linhas que não puderam ser lidas aparecem numa lista com o motivo.`,
 
   'help-reconcile-title': 'Conferir com o banco',
   'help-reconcile-short': 'Digite o que o banco mostra e veja a diferença',
@@ -281,7 +282,7 @@ O cartão Patrimônio líquido nas Análises mostra o total, a variação no per
 
 Na tela Recorrentes clique em Pagamento recorrente. Defina o valor, a conta, a categoria, o dia do mês e a frequência. Para valores que variam, marque O valor é aproximado, pedir o exato ao marcar como realizado.
 
-Ao editar um, Aplicar as alterações aos lançamentos futuros atualiza o que vem pela frente. Os lançamentos passados e realizados nunca mudam. Até quantos meses à frente o plano vai é definido em Configurações, Controle, Planejar à frente.`,
+Ao editar um, Aplicar as alterações aos lançamentos futuros atualiza o que vem pela frente. Os lançamentos passados e realizados nunca mudam. Até quantos meses à frente o plano vai é definido em Configurações, Controle, Planejar à frente. Se você muda o valor de um só pagamento, o app pergunta se deve mudar só esse ou também todos os seguintes.`,
 
   'help-every-n-months-title': 'A cada alguns meses',
   'help-every-n-months-short': 'Um pagamento a cada 2, 3 ou 6 meses, com linhas zeradas entre eles',
@@ -462,8 +463,10 @@ Importante: uma senha esquecida não pode ser recuperada. Ninguém mais consegue
 Em Configurações, Dados:
 
 - Backup, Baixar: o orçamento inteiro num só arquivo;
-- Restaurar de um backup: substituir o orçamento por um arquivo (antes é guardada uma cópia, e a restauração pode ser desfeita);
+- Restaurar de um backup: escolher uma cópia por data deste dispositivo ou do Google Drive, ou um arquivo (a restauração pode ser desfeita);
 - Backups automáticos, Abrir: abrir a pasta com as cópias diárias.
+
+Com a sincronização ligada, o Google Drive também guarda cópias dos últimos 14 dias em que você enviou alterações. Elas estão também no celular, na aba “Mais”.
 
 Uma restauração é uma alteração como qualquer outra e chega aos seus outros dispositivos pela sincronização.`,
 
@@ -498,7 +501,7 @@ Quando terminar, Excluir tudo na mesma seção recomeça do zero.`,
 2. Toque em Compartilhar e depois em Adicionar à Tela de Início (Chrome: o menu e depois Adicionar à tela inicial).
 3. Abra o WE Budget pela tela de início e entre com a mesma conta Google do computador.
 
-O plano, os pagamentos recorrentes e as contas são editados no computador. O orçamento fica no celular e funciona offline.`,
+A aba “Mês” mostra o plano inteiro por dia, e lá você também pode adicionar um pagamento. Enquanto as alterações não chegam à nuvem, o botão “Enviar” fica no topo. Os pagamentos recorrentes e as contas são editados no computador. O orçamento fica no celular e funciona offline.`,
 
   'help-reminders-title': 'Lembretes no Google Agenda',
   'help-reminders-short': 'Um lembrete dos pagamentos não marcados chega ao seu celular',

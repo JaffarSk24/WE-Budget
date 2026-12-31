@@ -36,7 +36,7 @@ export const HELP_ACTIONS = {
 
 // view: a desktop screen (a key of VIEWS in main.js), 'settings' with an
 // optional section, or 'phone' for what exists only in the phone app.
-// phone: where the feature is in the phone app (a tab: today, accounts,
+// phone: where the feature is in the phone app (a tab: today, month, accounts,
 // more); without it the feature is on the computer only.
 // phoneAction / action: a dialog to open there (see HELP_ACTIONS).
 // isNew: added recently, shown by the "What is new" filter.
@@ -45,7 +45,7 @@ export const FEATURES = [
   { id: 'daily-routine', group: 'start', icon: 'calendar-check', view: 'month', phone: 'today' },
   { id: 'language-theme', group: 'start', icon: 'palette', view: 'settings', section: 'look', phone: 'more' },
 
-  { id: 'payment-calendar', group: 'plan', icon: 'calendar-days', view: 'month' },
+  { id: 'payment-calendar', group: 'plan', icon: 'calendar-days', view: 'month', phone: 'month' },
   { id: 'statuses', group: 'plan', icon: 'circle', view: 'month', phone: 'today' },
   { id: 'balance-column', group: 'plan', icon: 'list', view: 'month' },
   { id: 'bulk-actions', group: 'plan', icon: 'list-checks', view: 'month' },
@@ -98,12 +98,12 @@ export const FEATURES = [
 
   { id: 'sync', group: 'safety', icon: 'cloud', view: 'settings', section: 'sync', phone: 'more' },
   { id: 'encryption', group: 'safety', icon: 'lock', view: 'settings', section: 'sync', phone: 'more', isNew: true },
-  { id: 'backups', group: 'safety', icon: 'archive', view: 'settings', section: 'data' },
+  { id: 'backups', group: 'safety', icon: 'archive', view: 'settings', section: 'data', phone: 'more', isNew: true },
   { id: 'journal', group: 'safety', icon: 'history', view: 'settings', section: 'data', action: 'journal', phone: 'more', phoneAction: 'journal', isNew: true },
   { id: 'csv-export', group: 'safety', icon: 'file-spreadsheet', view: 'settings', section: 'data' },
   { id: 'demo', group: 'safety', icon: 'sparkles', view: 'settings', section: 'data' },
 
-  { id: 'phone-app', group: 'phone', icon: 'smartphone', view: 'phone', phone: 'today' },
+  { id: 'phone-app', group: 'phone', icon: 'smartphone', view: 'phone', phone: 'today', isNew: true },
   { id: 'reminders', group: 'phone', icon: 'calendar', view: 'settings', section: 'reminders', phone: 'more' },
   { id: 'notifications', group: 'phone', icon: 'bell-ring', view: 'settings', section: 'reminders' },
   { id: 'menu-bar', group: 'phone', icon: 'panel-top', view: 'settings', section: 'look' },

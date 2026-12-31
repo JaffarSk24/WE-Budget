@@ -62,7 +62,7 @@ describe('feature guide data', () => {
       }
       if (f.action) expect(Object.keys(HELP_ACTIONS), f.id).toContain(f.action);
       if (f.phoneAction) expect(Object.keys(HELP_ACTIONS), f.id).toContain(f.phoneAction);
-      if (f.phone) expect(['today', 'accounts', 'more'], f.id).toContain(f.phone);
+      if (f.phone) expect(['today', 'month', 'accounts', 'more'], f.id).toContain(f.phone);
       if (f.view !== 'settings' && f.view !== 'phone') expect(ru[`nav-${f.view}`], f.id).toBeTruthy();
     });
   });
@@ -148,7 +148,7 @@ describe('feature guide search', () => {
     ['quick-links', 'runway', 'alerts', 'save-ahead', 'recurring-overview', 'search', 'bank-import', 'category-rules',
       'debts', 'limits', 'split-payments', 'tags', 'what-if', 'month-calendar', 'net-worth', 'money-flow', 'encryption', 'journal']
       .forEach(id => expect(fresh, id).toContain(id));
-    expect(fresh).toHaveLength(18);
+    expect(fresh).toHaveLength(20);
   });
 
   it('groups found features in the order of the groups', () => {

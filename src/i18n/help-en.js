@@ -16,6 +16,7 @@ export const helpEn = {
   'help-hint-close': 'Do not show again',
   'help-phone-row-hint': 'What the app can do and how to use it',
   'help-tab-today': 'Today',
+  'help-tab-month': 'Month',
   'help-tab-accounts': 'Accounts',
   'help-tab-more': 'More',
 
@@ -207,7 +208,7 @@ Rules are checked from the top, the first match wins; Move up and Move down chan
 3. Check every row: Matches plan, Already recorded, New or Skip. You can change the action, match a row to another payment or set its category.
 4. Press Apply.
 
-A planned payment of the same amount within 5 days (10% for approximate amounts) is marked done with the bank's amount and date. Importing the same file twice adds nothing, and one click undoes the whole import. When the file has a balance column, the app compares it with its own.`,
+A planned payment of the same amount within 5 days (10% for approximate amounts) is marked done with the bank's amount and date. Importing the same file twice adds nothing, and one click undoes the whole import. When the file has a balance column, the app compares it with its own. Lines that could not be read are listed with the reason.`,
 
   'help-reconcile-title': 'Checking against the bank',
   'help-reconcile-short': 'Type what the bank shows and see the difference',
@@ -281,7 +282,7 @@ The Net worth card in Analytics shows the total, the change over the period, the
 
 On the Recurring screen press Recurring payment. Set the amount, account, category, day of the month and how often it repeats. For amounts that vary, tick The amount is approximate, ask for the exact one when marking it done.
 
-When you edit one, Apply the changes to future items updates what is ahead. Past and done items never change. How many months ahead the plan reaches is set in Settings, Accounting, Plan ahead.`,
+When you edit one, Apply the changes to future items updates what is ahead. Past and done items never change. How many months ahead the plan reaches is set in Settings, Accounting, Plan ahead. When you change the amount of a single payment, the app asks whether to change only that one or all the following ones too.`,
 
   'help-every-n-months-title': 'Every few months',
   'help-every-n-months-short': 'A payment every 2, 3 or 6 months, with zero rows in between',
@@ -462,8 +463,10 @@ Important: a forgotten password cannot be recovered. Nobody can open the copy in
 In Settings, Data:
 
 - Backup, Download: the whole budget in one file;
-- Restore from a backup: replace the budget with a file (a copy is kept first, and the restore can be undone);
+- Restore from a backup: pick a copy by date from this device or Google Drive, or a file (the restore can be undone);
 - Automatic backups, Open: open the folder with the daily copies.
+
+With sync on, Google Drive also keeps copies for the last 14 days on which you sent changes. They are on the phone too, on the More tab.
 
 A restore is a change like any other and reaches your other devices through sync.`,
 
@@ -498,7 +501,7 @@ When you are done, Delete everything in the same section starts with a clean sla
 2. Tap Share, then Add to Home Screen (Chrome: the menu, then Add to Home screen).
 3. Open WE Budget from the home screen and sign in with the same Google account as on the computer.
 
-The plan, recurring payments and accounts are edited on the computer. The budget stays on the phone and works offline.`,
+The Month tab shows the whole plan by day, and you can add a payment there. Until your changes reach the cloud, a Send button stays at the top. Recurring payments and accounts are edited on the computer. The budget stays on the phone and works offline.`,
 
   'help-reminders-title': 'Reminders in Google Calendar',
   'help-reminders-short': 'A reminder about unmarked payments reaches your phone',

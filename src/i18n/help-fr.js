@@ -16,6 +16,7 @@ export const helpFr = {
   'help-hint-close': 'Ne plus afficher',
   'help-phone-row-hint': 'Ce que l’app sait faire et comment l’utiliser',
   'help-tab-today': 'Aujourd’hui',
+  'help-tab-month': 'Mois',
   'help-tab-accounts': 'Comptes',
   'help-tab-more': 'Plus',
 
@@ -207,7 +208,7 @@ Les règles sont testées de haut en bas, la première qui correspond l’emport
 3. Vérifiez chaque ligne : Correspond au plan, Déjà enregistré, Nouveau ou Ignorer. Vous pouvez changer l’action, rapprocher une ligne d’un autre paiement ou fixer sa catégorie.
 4. Appuyez sur Appliquer.
 
-Un paiement prévu du même montant à 5 jours près (10% pour les montants approximatifs) est marqué effectué avec le montant et la date de la banque. Importer deux fois le même fichier n’ajoute rien, et un clic annule tout l’import. Quand le fichier a une colonne de solde, l’app la compare avec le sien.`,
+Un paiement prévu du même montant à 5 jours près (10% pour les montants approximatifs) est marqué effectué avec le montant et la date de la banque. Importer deux fois le même fichier n’ajoute rien, et un clic annule tout l’import. Quand le fichier a une colonne de solde, l’app la compare avec le sien. Les lignes qui n’ont pas pu être lues sont listées avec la raison.`,
 
   'help-reconcile-title': 'Vérification avec la banque',
   'help-reconcile-short': 'Saisir ce qu’affiche la banque et voir l’écart',
@@ -281,7 +282,7 @@ La carte Patrimoine net des Analyses montre le total, l’évolution sur la pér
 
 Sur l’écran Récurrents, appuyez sur Paiement récurrent. Indiquez le montant, le compte, la catégorie, le jour du mois et la fréquence. Pour les montants variables, cochez Le montant est approximatif, demander le montant exact au moment de le marquer effectué.
 
-Quand vous en modifiez un, Appliquer aux opérations à venir met à jour ce qui est devant. Les opérations passées et effectuées ne changent jamais. L’horizon du plan se règle dans Paramètres, Comptabilité, Horizon du plan.`,
+Quand vous en modifiez un, Appliquer aux opérations à venir met à jour ce qui est devant. Les opérations passées et effectuées ne changent jamais. L’horizon du plan se règle dans Paramètres, Comptabilité, Horizon du plan. Si vous changez le montant d’un seul paiement, l’app demande s’il faut modifier seulement celui-ci ou aussi tous les suivants.`,
 
   'help-every-n-months-title': 'Tous les N mois',
   'help-every-n-months-short': 'Un paiement tous les 2, 3 ou 6 mois, avec des lignes à zéro entre les deux',
@@ -462,8 +463,10 @@ Important : un mot de passe oublié ne peut pas être récupéré. Plus personne
 Dans Paramètres, Données :
 
 - Sauvegarde, Télécharger : tout le budget dans un seul fichier ;
-- Restaurer une sauvegarde : remplacer le budget par un fichier (une copie est conservée avant, et la restauration peut être annulée) ;
+- Restaurer une sauvegarde : choisir une copie par date de cet appareil ou de Google Drive, ou un fichier (la restauration peut être annulée) ;
 - Sauvegardes automatiques, Ouvrir : ouvrir le dossier des copies quotidiennes.
+
+Avec la synchronisation, Google Drive garde aussi des copies des 14 derniers jours où vous avez envoyé des changements. Elles sont aussi sur le téléphone, dans l’onglet « Plus ».
 
 Une restauration est un changement comme un autre et atteint vos autres appareils par la synchronisation.`,
 
@@ -498,7 +501,7 @@ Quand vous avez fini, Tout supprimer dans la même section repart de zéro.`,
 2. Touchez Partager, puis Sur l’écran d’accueil (Chrome : le menu, puis Ajouter à l’écran d’accueil).
 3. Ouvrez WE Budget depuis l’écran d’accueil et connectez-vous avec le même compte Google que sur l’ordinateur.
 
-Le plan, les paiements récurrents et les comptes se modifient sur l’ordinateur. Le budget reste sur le téléphone et fonctionne hors ligne.`,
+L’onglet « Mois » montre tout le plan jour par jour, et vous pouvez y ajouter un paiement. Tant que vos changements ne sont pas dans le cloud, un bouton « Envoyer » reste en haut. Les paiements récurrents et les comptes se modifient sur l’ordinateur. Le budget reste sur le téléphone et fonctionne hors ligne.`,
 
   'help-reminders-title': 'Rappels dans Google Agenda',
   'help-reminders-short': 'Un rappel des paiements non marqués arrive sur votre téléphone',
