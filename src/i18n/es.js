@@ -344,6 +344,8 @@ export const es = {
 
   // Errors
   'err-date': 'Revisa la fecha',
+  'save-failed': 'No se pudieron guardar los cambios: el navegador no tiene espacio. Descarga una copia en Ajustes.',
+  'err-end-before-start': 'La fecha de fin es anterior a la de inicio',
   'err-amount': 'Revisa el importe',
   'err-account': 'Elige una cuenta',
   'err-to-account': 'Elige otra cuenta de destino para la transferencia',
@@ -351,7 +353,7 @@ export const es = {
   'err-weekdays': 'Elige al menos un día de la semana',
   'err-file': 'No se pudo leer el archivo',
   'err-no-accounts': 'Primero añade una cuenta',
-  'err-account-used': 'Esta cuenta tiene movimientos o pagos recurrentes. Puedes archivarla.',
+  'err-account-used': 'La cuenta se usa en operaciones, pagos recurrentes, metas, deudas o reglas. Puedes archivarla.',
   'err-account-has-envelopes': 'Primero elimina o mueve los sobres de esta cuenta',
   'load-error': 'No se pudo leer el archivo de datos. El guardado está desactivado para no perder nada. Restaura tu presupuesto desde una copia en Configuración.',
 
@@ -446,6 +448,7 @@ export const es = {
   'goal-deadline-hint': 'Opcional',
   'goal-account': 'Cuenta o sobre',
   'goal-account-hint': 'El dinero que hay ahí cuenta como ahorrado para la meta.',
+  'goal-follows-payment': 'El importe y la fecha vienen del pago recurrente «{name}»: cámbialos allí',
   'goal-need-account': 'Elige una cuenta o un sobre',
   'goal-of': 'de {amount}',
   'goal-percent': '{n}%',
@@ -627,6 +630,7 @@ export const es = {
   'toast-bulk-planned': 'De vuelta al plan: {n}',
   'toast-bulk-cancelled': 'Cancelados: {n}',
   'toast-bulk-deleted': 'Eliminados: {n}',
+  'bulk-nothing': 'Nada ha cambiado: no se aplica a las filas marcadas',
   'toast-bulk-moved': 'Movidos: {n}',
   'toast-bulk-account': 'Cuenta cambiada: {n}',
   'bulk-date-title': 'Mover movimientos: {n}',
@@ -813,6 +817,7 @@ export const es = {
   'import-col-note': 'Nota',
   'import-col-balance': 'Saldo',
   'import-col-state': 'Estado',
+  'import-col-direction': 'Débito o crédito',
   'import-need-columns': 'Hacen falta una fecha y un importe (o salidas y entradas).',
   'import-no-rows': 'No se encontró ninguna fila con fecha e importe. Revisa las columnas.',
   'import-preview': 'Primeras filas',

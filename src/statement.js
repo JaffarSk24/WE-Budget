@@ -4,7 +4,7 @@
 // the bank balance at the end is checked in the one reconciliation dialog
 // (src/balances.js), never here.
 
-import { store } from './store.js';
+import { Store, store } from './store.js';
 import { t, flowArrow } from './i18n.js';
 import { showToast } from './toast.js';
 import { h, clear, icon, money, openModal, selectEl, categoryOptions, refreshIcons, badge, lang } from './ui.js';
@@ -386,7 +386,7 @@ export function openStatementImport({ accountId = null } = {}) {
         Object.assign(e, fitSplits(e));
       });
       data.settings.importMappings = { ...(data.settings.importMappings || {}), [accountId]: saved };
-      data.settings.updatedAt = now;
+      Store.stampSettings(data.settings, ['importMappings'], now);
     }, { source: 'import' });
     // Planned payments marked done can move saving-ahead goals on.
     store.followSaveAhead();

@@ -66,13 +66,17 @@ function lockedError(reason) {
 //                  older version of the app)
 //   remoteChanged  the cloud CONTENT differs from what this device last saw
 //   localChanged   the local budget differs from what it was at that sync
-//   localWork      the local budget holds anything at all
+//   localWork      the local budget holds anything at all (a reset does: it
+//                  leaves deletions). A budget file that went missing or
+//                  cannot be read holds nothing, and must never be written
+//                  over the cloud
 // Returns 'push', 'pull', 'merge' or 'up_to_date'. 'merge' means both sides
 // hold work the other has not seen; then they are combined, so no copy ever
 // replaces the other.
 export function syncAction({ remoteExists, known, remoteChanged, localChanged, localWork }) {
   if (!remoteExists) return localWork ? 'push' : 'up_to_date';
   if (!known) return localWork ? 'merge' : 'pull';
+  if (localWork === false) return remoteChanged || localChanged ? 'pull' : 'up_to_date';
   if (remoteChanged && localChanged) return 'merge';
   if (remoteChanged) return 'pull';
   if (localChanged) return 'push';
@@ -251,7 +255,11 @@ export class SyncEngine {
     }
   }
 
+  // The budget the hashes belong to is remembered with them: another one in
+  // its place (the file was lost and a new budget started) is not known to
+  // the cloud, whatever the hashes say.
   async remember(patch) {
+    if ('localHash' in patch) patch = { ...patch, datasetId: this.store.data.datasetId };
     await this.bridge.setState(patch);
   }
 
@@ -270,7 +278,9 @@ export class SyncEngine {
     const up = await this.call('upload', content, fileId, Boolean(entry));
     const hash = hashString(text);
     await this.remember({
-      fileId: up.fileId, version: up.version, remoteHash: hash, localHash: hashString(this.json()),
+      // What went up, not what is here now: an edit made during the upload
+      // is still to be sent.
+      fileId: up.fileId, version: up.version, remoteHash: hash, localHash: hash,
       encrypted: Boolean(entry), remoteSalt: entry ? entry.salt : null, remoteIterations: entry ? entry.iterations : null,
       intent: null
     });
@@ -459,7 +469,11 @@ export class SyncEngine {
     };
     const localText = this.json();
     const localHash = hashString(localText);
-    const localWork = hasRecords(this.store.data);
+    const sameBudget = !saved.datasetId || saved.datasetId === this.store.data.datasetId;
+    const known = Boolean(meta.exists && saved.fileId && saved.fileId === meta.fileId && saved.remoteHash && sameBudget);
+    // The demo is not work: signing in replaces it with the real budget.
+    const demo = Boolean(this.store.settings.demo) && !known;
+    const localWork = hasRecords(this.store.data) && !(demo && meta.exists);
 
     // How the next upload is written: sealed while the account is encrypted
     // or a new password waits here, plain once turned off (by this device or
@@ -484,7 +498,6 @@ export class SyncEngine {
 
     // The version is only a shortcut: unchanged means nobody wrote. When it
     // moved, the content decides (decrypted: every upload's bytes differ).
-    const known = Boolean(saved.fileId && saved.fileId === meta.fileId && saved.remoteHash);
     let remoteText = null;
     let remoteHash = known ? saved.remoteHash : null;
     let version = meta.version;
@@ -547,7 +560,11 @@ export class SyncEngine {
     // Unreadable data on either side is still data: never replace it.
     const remoteData = JSON.parse(remoteText);
 
+    // Edited here while the cloud copy was coming down: both sides changed.
+    if (action === 'pull' && this.json() !== localText) action = 'merge';
+
     if (action === 'pull') {
+      if (demo && hasRecords(this.store.data)) this.keep('premerge', localText);
       this.apply(remoteData);
       const pulledText = this.json();
       await this.remember({ ...where, version, remoteHash, localHash: hashString(pulledText) });
@@ -560,9 +577,9 @@ export class SyncEngine {
     }
 
     // merge: both originals go to the backups first.
-    this.keep('premerge', localText);
+    this.keep('premerge', this.json());
     this.keep('cloud', remoteText);
-    const { data, localChanged, remoteChanged } = mergeBudgets(this.store.data, remoteData);
+    const { data, localChanged, remoteChanged } = mergeBudgets(this.store.data, remoteData, undefined, { firstSync: !known });
     if (localChanged) this.apply(data);
     const mergedText = this.json();
     // The cloud copy is now part of the local budget. Whatever the cloud

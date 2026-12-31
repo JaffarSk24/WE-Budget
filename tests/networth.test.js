@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { assetValueAt, latestAssetValue, netWorthAt, netWorthHistory, transitHeld } from '../src/networth.js';
+import { withCheckpoint } from '../src/debts.js';
 import { COLLECTIONS, emptyData, makeAccount, makeAsset, makeDebt, makeEntry, normalizeData } from '../src/model.js';
 
 function budget() {
@@ -113,5 +114,19 @@ describe('netWorthHistory', () => {
     expect(hist.points).toHaveLength(1);
     expect(hist.startDay).toBe('2026-02-28');
     expect(hist.change).toBe(0);
+  });
+});
+
+describe('a debt whose balance is updated', () => {
+  it('keeps what past months already showed', () => {
+    const { data } = budget();
+    const debt = makeDebt({ name: 'Loan', original: 900000, balance: 900000, balanceDate: '2026-02-01' });
+    data.debts.push(debt);
+    const before = netWorthAt(data, '2026-03-31').total;
+    Object.assign(debt, withCheckpoint(debt, 850000, '2026-05-10'));
+    expect(netWorthAt(data, '2026-03-31').total).toBe(before);
+    expect(netWorthAt(data, '2026-01-31').debts).toBe(0);
+    expect(netWorthAt(data, '2026-05-31').debts).toBe(850000);
+    expect(withCheckpoint(debt, 840000, '2026-05-10').checkpoints).toEqual([{ balance: 900000, date: '2026-02-01' }]);
   });
 });

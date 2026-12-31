@@ -344,6 +344,8 @@ export const zh = {
 
   // Errors
   'err-date': '请检查日期',
+  'save-failed': '无法保存更改，浏览器空间已满。请在设置中下载备份。',
+  'err-end-before-start': '结束日期早于开始日期',
   'err-amount': '请检查金额',
   'err-account': '请选择账户',
   'err-to-account': '请选择另一个转入账户',
@@ -351,7 +353,7 @@ export const zh = {
   'err-weekdays': '请至少选择一天',
   'err-file': '无法读取文件',
   'err-no-accounts': '请先添加账户',
-  'err-account-used': '此账户有流水或定期付款。你可以将其归档。',
+  'err-account-used': '该账户已用于记录、定期付款、目标、债务或规则。你可以将其归档。',
   'err-account-has-envelopes': '请先删除或移走此账户的信封',
   'load-error': '无法读取数据文件。已关闭保存功能，以免数据丢失。请在设置中从备份恢复预算。',
 
@@ -446,6 +448,7 @@ export const zh = {
   'goal-deadline-hint': '选填',
   'goal-account': '账户或信封',
   'goal-account-hint': '其中的资金计入该目标的已存金额。',
+  'goal-follows-payment': '金额和日期来自定期付款“{name}”，请在那里修改',
   'goal-need-account': '请选择账户或信封',
   'goal-of': '/ {amount}',
   'goal-percent': '{n}%',
@@ -627,6 +630,7 @@ export const zh = {
   'toast-bulk-planned': '已退回计划：{n}',
   'toast-bulk-cancelled': '已取消：{n}',
   'toast-bulk-deleted': '已删除：{n}',
+  'bulk-nothing': '没有变化，此操作不适用于所选行',
   'toast-bulk-moved': '已移动：{n}',
   'toast-bulk-account': '已更改账户：{n}',
   'bulk-date-title': '移动条目：{n}',
@@ -813,6 +817,7 @@ export const zh = {
   'import-col-note': '备注',
   'import-col-balance': '余额',
   'import-col-state': '状态',
+  'import-col-direction': '借方或贷方',
   'import-need-columns': '需要日期和金额（或支出和收入）。',
   'import-no-rows': '未找到含日期和金额的行。请检查列设置。',
   'import-preview': '前几行',

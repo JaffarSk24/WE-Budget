@@ -72,7 +72,7 @@ export function detectHeaderRow(rows) {
 
 // ---------- column layouts ----------
 
-export const MAPPING_FIELDS = ['date', 'amount', 'debit', 'credit', 'fee', 'description', 'counterparty', 'note', 'balance', 'state'];
+export const MAPPING_FIELDS = ['date', 'amount', 'debit', 'credit', 'fee', 'description', 'counterparty', 'note', 'balance', 'state', 'direction'];
 
 // Header names seen in public statement layouts, compared without case and
 // diacritics. The first name found wins, so the more specific come first.
@@ -86,7 +86,8 @@ const NAMES = {
   counterparty: ['counterparty', 'payee', 'beneficiary', 'recipient', 'protistrana', 'nazov protiuctu', 'nazev protiuctu', 'protiucet nazov', 'nazov uctu protistrany'],
   note: ['note', 'notes', 'reference', 'message', 'poznamka', 'sprava pre prijemcu', 'zprava pro prijemce', 'informacia pre prijemcu'],
   balance: ['balance', 'running balance', 'zostatok', 'zustatek', 'saldo'],
-  state: ['state', 'status', 'stav']
+  state: ['state', 'status', 'stav'],
+  direction: ['debet kredit', 'debet/kredit', 'debit/credit', 'debit credit', 'credit/debit', 'd/k', 'k/d', 'dc', 'cd', 'typ pohybu', 'smer', 'smer platby', 'soll/haben']
 };
 
 function findColumn(header, names, taken) {
@@ -140,6 +141,7 @@ export function detectPreset(header) {
   take('note', NAMES.note);
   take('balance', NAMES.balance);
   take('state', NAMES.state);
+  take('direction', NAMES.direction);
   if (mapping.amount === -1 && mapping.debit !== -1 && mapping.credit !== -1) return { preset: 'debitCredit', mapping };
   if (mapping.amount !== -1) return { preset: 'signed', mapping };
   return { preset: 'custom', mapping };
@@ -242,8 +244,9 @@ export function parseBankAmount(value) {
     s = s.slice(1, -1);
   }
   s = s.replace(/\u2212/g, '-').replace(/[\s'\u00a0\u202f]/g, '');
-  // Currency codes and symbols around the number.
-  s = s.replace(/^[^\d+\-.,]+/, '').replace(/[^\d.,+-]+$/, '');
+  // Currency codes and symbols around the number, also after the sign
+  // ('-€12.50', '-EUR 12.50').
+  s = s.replace(/^([+-])[^\d+\-.,]+/, '$1').replace(/^[^\d+\-.,]+/, '').replace(/[^\d.,+-]+$/, '');
   if (/^\d[\d.,]*-$/.test(s)) {
     negative = true;
     s = s.slice(0, -1);
@@ -252,6 +255,15 @@ export function parseBankAmount(value) {
   const cents = parseMoney(s);
   if (cents === null) return null;
   return negative ? -Math.abs(cents) : cents;
+}
+
+// Some banks write every amount without a sign and say in a column of its
+// own which way the money went. Returns -1, 1 or null.
+const OUT_WORDS = ['debet', 'debit', 'dbit', 'd', 'dr', 'soll', 's', 'vydaj', 'vydavok', 'odchozi', 'odchadzajuca', 'odchadzajuce'];
+const IN_WORDS = ['kredit', 'credit', 'crdt', 'k', 'c', 'cr', 'haben', 'h', 'prijem', 'prichozi', 'prichadzajuca', 'prichadzajuce'];
+export function bankDirection(value) {
+  const s = normalizeText(value);
+  return OUT_WORDS.includes(s) ? -1 : IN_WORDS.includes(s) ? 1 : null;
 }
 
 // ---------- rows ----------
@@ -279,6 +291,8 @@ export function normalizeRows(table, headerIndex, mapping, { dateOrder = 'dmy' }
     let amount = null;
     if (mapping.amount !== -1) {
       amount = parseBankAmount(cell(row, mapping.amount));
+      const direction = amount > 0 ? bankDirection(cell(row, mapping.direction)) : null;
+      if (direction) amount *= direction;
     } else {
       const debit = parseBankAmount(cell(row, mapping.debit));
       const credit = parseBankAmount(cell(row, mapping.credit));

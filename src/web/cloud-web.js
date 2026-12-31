@@ -210,6 +210,7 @@ async function gunzip(buffer) {
 }
 
 let waiting = null;
+let endWaiting = null;
 
 // Opens Google's sign-in in a window of its own (from the tap) and waits
 // for the answer. Falls back to leaving the page when windows are blocked.
@@ -236,9 +237,11 @@ function signInWindow({ calendar = false } = {}) {
       if (channel) channel.close();
       write(PENDING_KEY, null);
       waiting = null;
+      endWaiting = null;
       try { if (!popup.closed) popup.close(); } catch (e) { /* already gone */ }
       resolve(result);
     };
+    endWaiting = finish;
     try {
       channel = new BroadcastChannel(CHANNEL);
       channel.onmessage = (event) => { if (event.data && event.data.state === state) finish(event.data); };
@@ -315,6 +318,7 @@ export function createWebCloud() {
     },
 
     async cancelLogin() {
+      if (endWaiting) endWaiting({ ok: false, error: 'cancelled' });
       write(PENDING_KEY, null);
       return { ok: true };
     },

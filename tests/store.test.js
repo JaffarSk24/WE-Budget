@@ -52,7 +52,7 @@ describe('undo', () => {
     store.remove('accounts', b.id);
     const c = store.add('accounts', makeAccount({ name: 'C' }));
 
-    store.restore(snap);
+    store.undoSince(snap)();
     const names = store.list('accounts').map(x => x.name).sort();
     expect(names).toEqual(['A', 'B']);
     expect(store.data.accounts.find(x => x.id === c.id).deleted).toBe(true);

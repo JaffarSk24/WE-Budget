@@ -237,6 +237,8 @@ export function makeDebt(f = {}) {
     original,
     balance: f.balance === undefined || f.balance === null ? original : cents(f.balance),
     balanceDate: f.balanceDate || null,
+    // Balances known before the last one, [{ date, balance }].
+    checkpoints: Array.isArray(f.checkpoints) ? f.checkpoints.map(c => ({ ...c })) : [],
     rate: Math.max(0, Number(f.rate) || 0),
     payment: cents(f.payment),
     paymentDay: Math.min(31, Math.max(1, Number(f.paymentDay) || 1)),

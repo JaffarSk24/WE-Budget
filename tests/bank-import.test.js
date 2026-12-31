@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   decodeStatement, detectDelimiter, detectHeaderRow, detectPreset, parseBankDate, detectDateOrder,
-  parseBankAmount, readStatement, withImportKeys, lastBalance, mappingFromNames, mappingToNames
+  parseBankAmount, normalizeRows, readStatement, withImportKeys, lastBalance, mappingFromNames, mappingToNames
 } from '../src/import/bank.js';
 import { matchStatement, buildImportChanges, countActions, amountFits } from '../src/import/match.js';
 import { parseCsv } from '../src/import/csv.js';
@@ -277,5 +277,38 @@ describe('matching a statement to the plan', () => {
     data.entries.push(...buildImportChanges(data, matchStatement(data, main.id, day1, '2026-03-20'), 'now').newEntries);
     const both = withImportKeys(main.id, [row('2026-03-01', -350, 'Coffee'), row('2026-03-02', -350, 'Coffee')]);
     expect(matchStatement(data, main.id, both, '2026-03-20').map(x => x.action)).toEqual(['recorded', 'new']);
+  });
+});
+
+describe('amounts and layouts seen in other banks', () => {
+  it('reads a currency after the sign', () => {
+    expect(parseBankAmount('-€12.50')).toBe(-1250);
+    expect(parseBankAmount('-$1,234.50')).toBe(-123450);
+    expect(parseBankAmount('-EUR 12.50')).toBe(-1250);
+    expect(parseBankAmount('+£3.00')).toBe(300);
+  });
+
+  it('takes the sign from a debit or credit column', () => {
+    const header = ['Datum', 'Suma', 'Debet/Kredit', 'Popis'];
+    const { mapping } = detectPreset(header);
+    const { rows } = normalizeRows([header, ['01.03.2026', '12,50', 'Debet', 'Shop'], ['02.03.2026', '900,00', 'Kredit', 'Work']], 0, mapping);
+    expect(rows.map(r => r.amount)).toEqual([-1250, 90000]);
+  });
+
+  it('keeps a stray quote inside a field as text', () => {
+    expect(parseCsv('a,b\n1,pipe 1/2" long\n2,x\n')).toEqual([['a', 'b'], ['1', 'pipe 1/2" long'], ['2', 'x']]);
+    expect(parseCsv('"a ""b""",c')).toEqual([['a "b"', 'c']]);
+  });
+
+  it('offers a payment taken back to the plan again', () => {
+    const data = emptyData();
+    const acc = makeAccount({ name: 'Main' });
+    data.accounts.push(acc);
+    const { rows } = readStatement(SIGNED);
+    const keyed = withImportKeys(acc.id, rows);
+    const pay = makeEntry({ date: keyed[0].date, amount: Math.abs(keyed[0].amount), accountId: acc.id, status: 'planned', importKey: keyed[0].key });
+    data.entries.push(pay);
+    const proposal = matchStatement(data, acc.id, keyed, '2026-03-20')[0];
+    expect(proposal).toMatchObject({ action: 'match', entryId: pay.id });
   });
 });

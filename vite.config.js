@@ -35,6 +35,8 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request)
       .then(response => {
+        // An error page of the host is not the app: the kept one opens.
+        if (!response.ok) return caches.match('./').then(hit => hit || response);
         const copy = response.clone();
         caches.open(CACHE).then(cache => cache.put('./', copy));
         return response;

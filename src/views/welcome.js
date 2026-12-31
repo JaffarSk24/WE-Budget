@@ -16,23 +16,31 @@ function accountLine(removable, onRemove) {
   const balance = moneyInput({ placeholder: t('welcome-account-balance') });
   const line = h('div', { class: 'welcome-account' }, name, balance,
     removable ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': t('delete'), onclick: () => onRemove(line) }, icon('x')) : h('span', { class: 'reserve-spacer' }));
-  line.read = () => ({ name: name.value.trim(), openingBalance: balance.readCents() });
+  line.read = () => ({ name: name.value.trim(), openingBalance: balance.value.trim() ? balance.readCents() : 0 });
+  // Names the fields for keepDrafts: typed text survives a redraw.
+  line.number = (i) => {
+    name.dataset.draft = `name-${i}`;
+    balance.dataset.draft = `balance-${i}`;
+  };
   return line;
 }
 
 export function renderWelcome(root) {
+  const count = Math.max(1, root.querySelectorAll('.welcome-account').length);
   clear(root);
   const language = selectEl(languageOptions(lang()), lang());
   language.addEventListener('change', () => store.updateSettings({ language: language.value }));
 
   const lines = h('div', { class: 'welcome-accounts' });
   const addLine = (removable) => {
-    const line = accountLine(removable, (l) => { l.remove(); refreshIcons(); });
+    const number = () => [...lines.children].forEach((l, i) => l.number(i));
+    const line = accountLine(removable, (l) => { l.remove(); number(); refreshIcons(); });
     lines.appendChild(line);
+    number();
     refreshIcons();
   };
-  addLine(false);
-  const start = h('input', { type: 'date', value: todayKey() });
+  for (let i = 0; i < count; i++) addLine(i > 0);
+  const start = h('input', { type: 'date', value: todayKey(), 'data-draft': 'start' });
 
   const fresh = h('div', { class: 'card welcome-card' },
     h('div', { class: 'card-title-row' }, icon('sparkle'), h('h3', {}, t('welcome-fresh'))),
@@ -44,9 +52,7 @@ export function renderWelcome(root) {
       type: 'button', class: 'btn btn-primary', onclick: () => {
         const accounts = [...lines.children].map(l => l.read()).filter(a => a.name);
         if (!accounts.length) { showToast(t('welcome-need-account'), { type: 'error' }); return; }
-        if (accounts.some(a => a.openingBalance === null && a.name)) {
-          accounts.forEach(a => { if (a.openingBalance === null) a.openingBalance = 0; });
-        }
+        if (accounts.some(a => a.openingBalance === null)) { showToast(t('err-amount'), { type: 'error' }); return; }
         if (!isDayKey(start.value)) { showToast(t('err-date'), { type: 'error' }); return; }
         store.setupFresh({ language: lang(), accounts, trackingStart: start.value });
         navigate('templates');

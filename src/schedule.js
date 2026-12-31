@@ -95,9 +95,12 @@ export function amountFor(template, day) {
   return isDueOn(template.schedule, day) ? template.amount : 0;
 }
 
+// The same payment gets the same id on every device, and it is as old as
+// its template: whatever a person did to it on another device is newer and
+// wins when the copies are merged.
 export function entryFromTemplate(template, day) {
   const amount = amountFor(template, day);
-  return makeEntry({
+  const entry = makeEntry({
     templateId: template.id,
     occurrence: day,
     date: day,
@@ -112,6 +115,13 @@ export function entryFromTemplate(template, day) {
     isTransit: template.isTransit,
     status: 'planned'
   });
+  const at = template.updatedAt || entry.updatedAt;
+  return { ...entry, id: `gen-${template.id}-${day}`, createdAt: at, updatedAt: at };
+}
+
+// Created from its template and never changed since.
+export function isUntouched(entry) {
+  return entry.status === 'planned' && entry.createdAt === entry.updatedAt;
 }
 
 // Returns what is missing up to `horizon`: new entries and the new

@@ -344,6 +344,8 @@ export const hi = {
 
   // Errors
   'err-date': 'तारीख जाँचें',
+  'save-failed': 'बदलाव सहेजे नहीं जा सके, ब्राउज़र में जगह खत्म हो गई है। सेटिंग्स से बैकअप डाउनलोड करें।',
+  'err-end-before-start': 'समाप्ति की तारीख शुरुआत की तारीख से पहले है',
   'err-amount': 'राशि जाँचें',
   'err-account': 'खाता चुनें',
   'err-to-account': 'ट्रांसफ़र के लिए दूसरा खाता चुनें',
@@ -351,7 +353,7 @@ export const hi = {
   'err-weekdays': 'हफ़्ते का कम से कम एक दिन चुनें',
   'err-file': 'फ़ाइल पढ़ी नहीं जा सकी',
   'err-no-accounts': 'पहले एक खाता जोड़ें',
-  'err-account-used': 'इस खाते पर लेन-देन या आवर्ती भुगतान हैं। आप इसे संग्रहीत कर सकते हैं।',
+  'err-account-used': 'यह खाता प्रविष्टियों, आवर्ती भुगतानों, लक्ष्यों, कर्ज़ों या नियमों में इस्तेमाल हो रहा है। आप इसे संग्रहीत कर सकते हैं।',
   'err-account-has-envelopes': 'पहले इस खाते के लिफ़ाफ़े हटाएँ या दूसरी जगह ले जाएँ',
   'load-error': 'डेटा फ़ाइल पढ़ी नहीं जा सकी। कुछ खो न जाए, इसलिए सहेजना बंद है। सेटिंग्स में बैकअप से अपना बजट बहाल करें।',
 
@@ -446,6 +448,7 @@ export const hi = {
   'goal-deadline-hint': 'वैकल्पिक',
   'goal-account': 'खाता या लिफ़ाफ़ा',
   'goal-account-hint': 'इस पर रखा पैसा लक्ष्य के लिए बचाया हुआ गिना जाता है।',
+  'goal-follows-payment': 'राशि और तारीख आवर्ती भुगतान “{name}” से आती हैं, उन्हें वहीं बदलें',
   'goal-need-account': 'खाता या लिफ़ाफ़ा चुनें',
   'goal-of': '{amount} में से',
   'goal-percent': '{n}%',
@@ -627,6 +630,7 @@ export const hi = {
   'toast-bulk-planned': 'वापस योजना में: {n}',
   'toast-bulk-cancelled': 'रद्द: {n}',
   'toast-bulk-deleted': 'हटाई गईं: {n}',
+  'bulk-nothing': 'कुछ नहीं बदला, यह चुनी हुई पंक्तियों पर लागू नहीं होता',
   'toast-bulk-moved': 'खिसकाई गईं: {n}',
   'toast-bulk-account': 'खाता बदला: {n}',
   'bulk-date-title': 'प्रविष्टियाँ खिसकाएँ: {n}',
@@ -813,6 +817,7 @@ export const hi = {
   'import-col-note': 'नोट',
   'import-col-balance': 'शेष',
   'import-col-state': 'स्थिति',
+  'import-col-direction': 'डेबिट या क्रेडिट',
   'import-need-columns': 'तारीख और राशि (या पैसा गया और पैसा आया) चाहिए।',
   'import-no-rows': 'तारीख और राशि वाली कोई पंक्ति नहीं मिली। कॉलम जाँचें।',
   'import-preview': 'पहली पंक्तियाँ',

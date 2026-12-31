@@ -71,7 +71,7 @@ function tagRow(tag) {
 // name field has to be empty at once).
 export function tagsSection(section, rerender) {
   const tags = sortedTags(store.data, { includeArchived: true });
-  const newName = h('input', { type: 'text', placeholder: t('tag-new-placeholder'), 'aria-label': t('tag-new') });
+  const newName = h('input', { type: 'text', placeholder: t('tag-new-placeholder'), 'data-draft': 'tag', 'aria-label': t('tag-new') });
   const add = () => {
     const name = newName.value.trim();
     if (!name) return;

@@ -17,8 +17,11 @@ export function parseCsv(text, delimiter = ',') {
       }
       continue;
     }
-    if (ch === '"') {
+    // A quote opens a quoted field only at its start; inside a plain field
+    // (OBI 1/2" pipe) it is a character like any other.
+    if (ch === '"' && field.trim() === '') {
       quoted = true;
+      field = '';
     } else if (ch === delimiter) {
       row.push(field);
       field = '';

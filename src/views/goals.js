@@ -23,6 +23,11 @@ function contributionTitle(name) {
 // The goal's contribution follows the goal: its name in the title (unless
 // the title was changed by hand), its envelope and its deadline.
 function followGoal(goal, patch) {
+  // The payment this goal saves for is paid from where the money is.
+  const payment = goal.templateId && !goal.archived ? store.find('templates', goal.templateId) : null;
+  if (payment && patch.accountId !== goal.accountId && payment.accountId === goal.accountId) {
+    store.saveTemplate({ ...payment, accountId: patch.accountId }, { applyToFuture: true });
+  }
   const c = goalContribution(store.data, goal);
   if (!c) return;
   const title = c.title === contributionTitle(goal.name) ? contributionTitle(patch.name) : c.title;
@@ -38,8 +43,11 @@ export function openGoalModal(goal = null) {
   const src = goal || {};
   const name = h('input', { type: 'text', value: src.name || '', placeholder: t('goal-name-placeholder') });
   const target = moneyInput({ value: src.targetAmount || null });
-  const account = selectEl(accountOptions({ emptyLabel: t('choose-account') }), src.accountId || '');
+  const account = selectEl(accountOptions({ emptyLabel: t('choose-account'), keep: src.accountId }), src.accountId || '');
   const deadline = h('input', { type: 'date', value: src.deadline || '' });
+  // Saving ahead for a recurring payment: its amount and next day decide.
+  const payment = src.templateId && !src.archived ? store.find('templates', src.templateId) : null;
+  if (payment) target.disabled = deadline.disabled = true;
   const actions = [];
   if (!isNew) {
     actions.push({
@@ -85,6 +93,7 @@ export function openGoalModal(goal = null) {
     body: h('div', { class: 'form-stack' },
       field(t('field-name'), name),
       h('div', { class: 'form-row' }, field(t('goal-target'), target), field(t('goal-deadline'), deadline, t('goal-deadline-hint'))),
+      payment ? h('p', { class: 'field-hint' }, t('goal-follows-payment', { name: payment.title })) : null,
       field(t('goal-account'), account, t('goal-account-hint'))),
     actions
   });

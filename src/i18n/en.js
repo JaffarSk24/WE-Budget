@@ -343,6 +343,8 @@ export const en = {
 
   // Errors
   'err-date': 'Check the date',
+  'save-failed': 'Could not save the changes: the browser is out of space. Download a backup in Settings.',
+  'err-end-before-start': 'The end date is before the start date',
   'err-amount': 'Check the amount',
   'err-account': 'Choose an account',
   'err-to-account': 'Choose a different account to transfer to',
@@ -350,7 +352,7 @@ export const en = {
   'err-weekdays': 'Pick at least one day of the week',
   'err-file': 'Could not read the file',
   'err-no-accounts': 'Add an account first',
-  'err-account-used': 'This account has activity or recurring payments. You can archive it instead.',
+  'err-account-used': 'The account is used by entries, recurring payments, goals, debts or rules. You can archive it instead.',
   'err-account-has-envelopes': 'Delete or move the envelopes of this account first',
   'load-error': 'The data file could not be read. Saving is switched off so nothing is lost. Restore your budget from a backup in Settings.',
 
@@ -445,6 +447,7 @@ export const en = {
   'goal-deadline-hint': 'Optional',
   'goal-account': 'Account or envelope',
   'goal-account-hint': 'Money on it counts as saved for the goal.',
+  'goal-follows-payment': 'The amount and the date come from the recurring payment “{name}”: change them there',
   'goal-need-account': 'Choose an account or an envelope',
   'goal-of': 'of {amount}',
   'goal-percent': '{n}%',
@@ -626,6 +629,7 @@ export const en = {
   'toast-bulk-planned': 'Back to the plan: {n}',
   'toast-bulk-cancelled': 'Cancelled: {n}',
   'toast-bulk-deleted': 'Deleted: {n}',
+  'bulk-nothing': 'Nothing changed: this does not fit the ticked rows',
   'toast-bulk-moved': 'Moved: {n}',
   'toast-bulk-account': 'Account changed: {n}',
   'bulk-date-title': 'Move items: {n}',
@@ -812,6 +816,7 @@ export const en = {
   'import-col-note': 'Note',
   'import-col-balance': 'Balance',
   'import-col-state': 'State',
+  'import-col-direction': 'Debit or credit',
   'import-need-columns': 'A date and an amount (or money out and money in) are needed.',
   'import-no-rows': 'No row with a date and an amount was found. Check the columns.',
   'import-preview': 'First rows',

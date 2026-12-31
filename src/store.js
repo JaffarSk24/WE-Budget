@@ -16,7 +16,8 @@ import { buildReconciliation } from './reconcile.js';
 import { todayKey, addDays, dayKey } from './dates.js';
 import { fitSplits } from './splits.js';
 
-const STORAGE_KEY = 'we_budget_data';
+export const STORAGE_KEY = 'we_budget_data';
+export const MERGE_COPIES = ['we-budget-copy-premerge', 'we-budget-copy-cloud'];
 
 export function browserAdapter() {
   const bridge = typeof window !== 'undefined' ? window.weStorage : null;
@@ -25,7 +26,15 @@ export function browserAdapter() {
   }
   return {
     load: () => localStorage.getItem(STORAGE_KEY),
-    save: (json) => localStorage.setItem(STORAGE_KEY, json),
+    save: (json) => {
+      try {
+        localStorage.setItem(STORAGE_KEY, json);
+      } catch (e) {
+        // Out of space: the budget goes before the copies kept of a merge.
+        MERGE_COPIES.forEach(key => localStorage.removeItem(key));
+        localStorage.setItem(STORAGE_KEY, json);
+      }
+    },
     kind: 'localStorage'
   };
 }
@@ -46,6 +55,8 @@ export class Store {
     this.source = null;
     this.loadError = null;
     this.needsSave = false;
+    // Called when a change could not be written (the browser is full).
+    this.onSaveError = null;
     this.data = this.load();
     if (!this.loadError && this.repairTransit()) this.needsSave = true;
     if (!this.loadError && this.repairFunding()) this.needsSave = true;
@@ -76,7 +87,25 @@ export class Store {
 
   save() {
     if (this.loadError) return false;
-    this.adapter.save(JSON.stringify(this.data));
+    try {
+      this.adapter.save(JSON.stringify(this.data));
+    } catch (e) {
+      console.error('Budget could not be saved', e);
+      if (this.onSaveError) this.onSaveError(e);
+      return false;
+    }
+    return true;
+  }
+
+  // Another tab of the same browser saved the budget: this one goes on
+  // from there instead of writing its older copy over it.
+  adopt(raw) {
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch (e) { return false; }
+    this.data = normalizeData(parsed);
+    this.loadError = null;
+    if (this.journal) this.journal.tracker.reset(this.data);
+    this.emit();
     return true;
   }
 
@@ -220,9 +249,18 @@ export class Store {
 
   updateSettings(patch) {
     return this.commit(data => {
-      Object.assign(data.settings, patch, { updatedAt: nowIso() });
+      Object.assign(data.settings, patch);
+      Store.stampSettings(data.settings, Object.keys(patch));
       return data.settings;
     });
+  }
+
+  // When each setting was last changed: two devices that changed different
+  // settings both keep their change (sync/merge.js).
+  static stampSettings(settings, keys, now = nowIso()) {
+    const changedAt = { ...settings.changedAt };
+    keys.forEach(key => { changedAt[key] = now; });
+    Object.assign(settings, { changedAt, updatedAt: now });
   }
 
   // ---------- undo ----------
@@ -251,7 +289,7 @@ export class Store {
     });
     const settings = {};
     new Set([...Object.keys(snap.settings || {}), ...Object.keys(now.settings || {})]).forEach(key => {
-      if (key !== 'updatedAt' && JSON.stringify(snap.settings[key]) !== JSON.stringify(now.settings[key])) settings[key] = snap.settings[key];
+      if (key !== 'updatedAt' && key !== 'changedAt' && JSON.stringify(snap.settings[key]) !== JSON.stringify(now.settings[key])) settings[key] = snap.settings[key];
     });
     return () => this.commit(data => {
       const at = nowIso();
@@ -265,33 +303,10 @@ export class Store {
           data[name][idx] = { ...data[name][idx], deleted: true, updatedAt: at };
         }
       });
-      if (Object.keys(settings).length) data.settings = { ...data.settings, ...settings, updatedAt: at };
-    }, { source: 'restore' });
-  }
-
-  // Restores records to their state in `snap`. Restored records get a fresh
-  // updatedAt so that a later sync treats the undo as the newest change, and
-  // records created after the snapshot become tombstones instead of
-  // vanishing.
-  restore(snap) {
-    return this.commit(data => {
-      const now = nowIso();
-      COLLECTIONS.forEach(name => {
-        const before = new Map((snap[name] || []).map(r => [r.id, r]));
-        const current = data[name] || [];
-        const seen = new Set();
-        data[name] = current.map(rec => {
-          seen.add(rec.id);
-          const old = before.get(rec.id);
-          if (!old) return rec.deleted ? rec : { ...rec, deleted: true, updatedAt: now };
-          if (JSON.stringify(old) === JSON.stringify(rec)) return rec;
-          return { ...old, updatedAt: now };
-        });
-        before.forEach((rec, id) => {
-          if (!seen.has(id)) data[name].push({ ...rec, updatedAt: now });
-        });
-      });
-      data.settings = { ...snap.settings, updatedAt: now };
+      if (Object.keys(settings).length) {
+        Object.assign(data.settings, settings);
+        Store.stampSettings(data.settings, Object.keys(settings), at);
+      }
     }, { source: 'restore' });
   }
 
@@ -354,6 +369,11 @@ export class Store {
       next[name] = [...incoming, ...gone];
     });
     next.settings = { ...next.settings, updatedAt: now };
+    // Settings from a backup are chosen by the person; those of the demo or
+    // of an empty budget are nobody's choice.
+    if (source === 'restore') {
+      Store.stampSettings(next.settings, Object.keys(next.settings).filter(k => k !== 'updatedAt' && k !== 'changedAt'), now);
+    }
     if (!this.loadError && this.data.datasetId) {
       next.datasetId = this.data.datasetId;
       next.datasetAt = this.data.datasetAt || next.datasetAt;
@@ -397,7 +417,16 @@ export class Store {
       return 0;
     }
     this.commit(data => {
-      data.entries.push(...entries);
+      const places = new Map(data.entries.map((e, i) => [e.id, i]));
+      entries.forEach(e => {
+        // A changed schedule let go of the payment that had this id.
+        const at = places.get(e.id);
+        if (at === undefined) data.entries.push(e);
+        else {
+          const now = nowIso();
+          data.entries[at] = { ...e, createdAt: now, updatedAt: now };
+        }
+      });
       // generatedThrough is bookkeeping, not an edit: updatedAt stays as it
       // is, so generating ahead never outvotes a real change made to the
       // same template on another device. Sync keeps the later of the two.

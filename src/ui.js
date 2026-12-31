@@ -69,9 +69,13 @@ export function moneyInput({ value = null, placeholder = null, id = null, autofo
   return input;
 }
 
+let fieldCount = 0;
+
 export function field(label, control, hint = null) {
+  const input = control instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(control.tagName);
+  if (input && !control.id) control.id = `field-${++fieldCount}`;
   return h('div', { class: 'form-group' },
-    h('label', {}, label),
+    h('label', { for: input ? control.id : null }, label),
     control,
     hint ? h('div', { class: 'field-hint' }, hint) : null);
 }
@@ -92,8 +96,10 @@ export function selectEl(options, value = null, attrs = {}) {
 }
 
 // Accounts as a flat list with envelopes indented under their account.
-export function accountOptions({ includeArchived = false, emptyLabel = null } = {}) {
-  const accounts = store.list('accounts').filter(a => includeArchived || !a.archived);
+// `keep`: the account chosen before, listed even when it is archived by now,
+// so editing something else does not lose it.
+export function accountOptions({ includeArchived = false, emptyLabel = null, keep = null } = {}) {
+  const accounts = store.list('accounts').filter(a => includeArchived || !a.archived || a.id === keep);
   const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name);
   const tops = accounts.filter(a => !a.parentId || !accounts.some(p => p.id === a.parentId)).sort(byOrder);
   const opts = emptyLabel !== null ? [{ value: '', label: emptyLabel }] : [];
@@ -113,9 +119,16 @@ export function accountLabel(id) {
   return parent ? `${parent.name} / ${a.name}` : a.name;
 }
 
-export function categoryOptions(type, { emptyLabel = null } = {}) {
+// The first of `ids` that `select` offers, otherwise its first option: a
+// remembered or default account may be archived or deleted by now.
+export function pickOption(select, ...ids) {
+  const values = [...select.options].map(o => o.value);
+  select.value = ids.find(id => id && values.includes(id)) || values[0] || '';
+}
+
+export function categoryOptions(type, { emptyLabel = null, keep = null } = {}) {
   const cats = store.list('categories')
-    .filter(c => c.type === type && !c.archived)
+    .filter(c => c.type === type && (!c.archived || c.id === keep))
     .sort((a, b) => a.name.localeCompare(b.name, lang()));
   const opts = emptyLabel !== null ? [{ value: '', label: emptyLabel }] : [];
   return opts.concat(cats.map(c => ({ value: c.id, label: c.name })));
@@ -124,6 +137,31 @@ export function categoryOptions(type, { emptyLabel = null } = {}) {
 export function categoryName(id) {
   const c = (store.data.categories || []).find(x => x.id === id);
   return c ? c.name : '';
+}
+
+// Redraws a view without losing what is typed into its fields marked
+// data-draft (a new category, the accounts on the welcome screen), the
+// cursor included.
+export function keepDrafts(root, draw) {
+  const drafts = [...root.querySelectorAll('[data-draft]')].map(el => ({
+    key: el.dataset.draft, value: el.value, focused: el === document.activeElement,
+    at: el.type === 'text' ? [el.selectionStart, el.selectionEnd] : null
+  }));
+  draw();
+  drafts.forEach(d => {
+    const el = root.querySelector(`[data-draft="${d.key}"]`);
+    if (!el) return;
+    el.value = d.value;
+    if (!d.focused) return;
+    el.focus({ preventScroll: true });
+    if (d.at) el.setSelectionRange(...d.at);
+  });
+}
+
+// Whether a text field inside `root` is being typed into.
+export function isTyping(root) {
+  const el = document.activeElement;
+  return Boolean(el && root && root.contains(el) && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes(el.type))));
 }
 
 // ---------- modals ----------
@@ -176,7 +214,8 @@ export function topModal() {
 export function initModalKeys() {
   document.addEventListener('keydown', (e) => {
     const m = topModal();
-    if (!m) return;
+    // Enter that ends a composed word (Chinese, Hindi) belongs to the word.
+    if (!m || e.isComposing) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       m.close();

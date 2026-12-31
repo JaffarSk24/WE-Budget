@@ -344,6 +344,8 @@ export const pt = {
 
   // Errors
   'err-date': 'Verifique a data',
+  'save-failed': 'Não foi possível salvar as alterações: o navegador está sem espaço. Baixe um backup nas configurações.',
+  'err-end-before-start': 'A data de término é anterior à de início',
   'err-amount': 'Verifique o valor',
   'err-account': 'Escolha uma conta',
   'err-to-account': 'Escolha outra conta de destino',
@@ -351,7 +353,7 @@ export const pt = {
   'err-weekdays': 'Escolha pelo menos um dia da semana',
   'err-file': 'Não foi possível ler o arquivo',
   'err-no-accounts': 'Adicione uma conta primeiro',
-  'err-account-used': 'Esta conta tem movimentações ou pagamentos recorrentes. Você pode arquivá-la.',
+  'err-account-used': 'A conta é usada em lançamentos, pagamentos recorrentes, metas, dívidas ou regras. Você pode arquivá-la.',
   'err-account-has-envelopes': 'Exclua ou mova os envelopes desta conta primeiro',
   'load-error': 'Não foi possível ler o arquivo de dados. O salvamento foi desligado para nada se perder. Restaure o orçamento de um backup em Configurações.',
 
@@ -446,6 +448,7 @@ export const pt = {
   'goal-deadline-hint': 'Opcional',
   'goal-account': 'Conta ou envelope',
   'goal-account-hint': 'O dinheiro nela conta como poupado para a meta.',
+  'goal-follows-payment': 'O valor e a data vêm do pagamento recorrente “{name}”: altere-os lá',
   'goal-need-account': 'Escolha uma conta ou um envelope',
   'goal-of': 'de {amount}',
   'goal-percent': '{n}%',
@@ -627,6 +630,7 @@ export const pt = {
   'toast-bulk-planned': 'De volta ao plano: {n}',
   'toast-bulk-cancelled': 'Cancelados: {n}',
   'toast-bulk-deleted': 'Excluídos: {n}',
+  'bulk-nothing': 'Nada mudou: isso não se aplica às linhas marcadas',
   'toast-bulk-moved': 'Movidos: {n}',
   'toast-bulk-account': 'Conta alterada: {n}',
   'bulk-date-title': 'Mover lançamentos: {n}',
@@ -813,6 +817,7 @@ export const pt = {
   'import-col-note': 'Observação',
   'import-col-balance': 'Saldo',
   'import-col-state': 'Situação',
+  'import-col-direction': 'Débito ou crédito',
   'import-need-columns': 'São necessários uma data e um valor (ou saída e entrada).',
   'import-no-rows': 'Nenhuma linha com data e valor foi encontrada. Verifique as colunas.',
   'import-preview': 'Primeiras linhas',

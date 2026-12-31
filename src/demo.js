@@ -26,6 +26,8 @@ export function buildDemo(today, lang = 'en') {
   const start = firstDayOfMonth(addMonthsToMonth(month, -5));
 
   data.settings = {
+    // Invented data: never merged into a real budget (sync/engine.js).
+    demo: true,
     ...data.settings, language: lang, trackingStart: start, onboarded: true,
     currency: 'EUR', updatedAt: nowIso()
   };

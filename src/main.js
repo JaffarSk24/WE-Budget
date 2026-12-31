@@ -12,9 +12,10 @@ import '@fontsource/outfit/700.css';
 import '@fontsource/outfit/800.css';
 import { createIcons } from 'lucide';
 import { usedIcons } from './icons.js';
-import { store } from './store.js';
+import { store, STORAGE_KEY } from './store.js';
+import { showToast } from './toast.js';
 import { t, translatePage, ensureLanguage, currentLang, whenLanguageLoaded } from './i18n.js';
-import { initModalKeys, topModal, h } from './ui.js';
+import { initModalKeys, topModal, h, isTyping, keepDrafts } from './ui.js';
 import { renderOverview } from './views/overview.js';
 import { renderMonth, handleMonthKey } from './views/month.js';
 import { renderAccounts } from './views/accounts.js';
@@ -86,8 +87,7 @@ function show(name) {
   document.querySelectorAll('#main-nav .nav-item').forEach(a => a.classList.toggle('active', a.dataset.view === name));
   document.body.classList.toggle('is-welcome', name === 'welcome');
   render();
-  const main = document.querySelector('main');
-  if (main) main.scrollTop = 0;
+  window.scrollTo(0, 0);
 }
 
 // The promo footer is fixed to the bottom of the window and its height
@@ -113,8 +113,19 @@ function render() {
   // the page is drawn again once it is there.
   whenLanguageLoaded(render);
   const root = document.getElementById(`view-${current}`);
-  if (root) VIEWS[current](root);
+  if (root) keepDrafts(root, () => VIEWS[current](root));
   translatePage();
+}
+
+// A redraw nobody here asked for (sync, a new day, an update) waits until
+// the field being typed into is left.
+let renderWaiting = false;
+function renderLater() {
+  const root = document.getElementById(`view-${current}`);
+  if (!isTyping(root)) { render(); return; }
+  if (renderWaiting) return;
+  renderWaiting = true;
+  root.addEventListener('focusout', () => setTimeout(() => { renderWaiting = false; renderLater(); }), { once: true });
 }
 
 // A link from an iPhone Shortcut (?quick=expense&amount=12.50&note=Lidl)
@@ -142,11 +153,13 @@ function checkDay() {
   if (day === lastDay) return;
   lastDay = day;
   store.generate(day);
-  render();
+  renderLater();
 }
 
 function initKeys() {
   document.addEventListener('keydown', (e) => {
+    // Used up by a dialog that this very key has just closed.
+    if (e.defaultPrevented) return;
     const mod = e.metaKey || e.ctrlKey;
     // Cmd+F on the Mac, Ctrl+F on Windows. Inside another field the key
     // stays with that field, and over another dialog nothing opens.
@@ -214,9 +227,14 @@ function start() {
   initSyncStatus(document.getElementById('sync-status'));
   initSyncBanner(document.getElementById('sync-banner'));
   initUpdates(document.getElementById('update-banner'));
-  sync.onChange(() => { if (current === 'settings' || current === 'welcome') render(); });
-  onUpdateChange(() => { if (current === 'settings') render(); });
-  onReminderChange(() => { if (current === 'settings') render(); });
+  sync.onChange(() => { if (current === 'settings' || current === 'welcome') renderLater(); });
+  onUpdateChange(() => { if (current === 'settings') renderLater(); });
+  onReminderChange(() => { if (current === 'settings') renderLater(); });
+  store.onSaveError = () => showToast(t('save-failed'), { type: 'error', duration: 12000 });
+  // Another tab with the same budget.
+  if (!window.weStorage) {
+    window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY && e.newValue) store.adopt(e.newValue); });
+  }
 
   // Before the window closes, unsent changes go to the cloud (the main
   // process waits a few seconds at most).
@@ -253,7 +271,8 @@ function start() {
       applyTheme();
       if (current === 'welcome' && !needsWelcome()) return; // the welcome screen navigates itself
       if (current !== 'welcome' && needsWelcome()) { show('welcome'); return; }
-      render();
+      if (sync.applying) renderLater();
+      else render();
     });
 
     let initial = viewFromHash();

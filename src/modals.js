@@ -6,7 +6,7 @@ import { t } from './i18n.js';
 import { showToast } from './toast.js';
 import {
   h, clear, field, selectEl, moneyInput, openModal, money, accountOptions, accountLabel,
-  categoryOptions, icon, refreshIcons, confirmDialog, lang
+  categoryOptions, pickOption, icon, refreshIcons, confirmDialog, lang
 } from './ui.js';
 import { makeAccount, makeEntry, makeTemplate, nowIso, live } from './model.js';
 import { todayKey, isDayKey, formatDay, formatDayYear, monthOf, addDays } from './dates.js';
@@ -68,6 +68,10 @@ function fail(message) {
 export function withUndo(message, action) {
   const snap = store.snapshot();
   const result = action();
+  if (result === 0) {
+    showToast(t('bulk-nothing'), { type: 'info' });
+    return result;
+  }
   const text = typeof message === 'function' ? message(result) : message;
   showToast(text, { type: 'success', actionLabel: t('undo'), onAction: store.undoSince(snap) });
   return result;
@@ -88,8 +92,9 @@ export function openEntryModal(entry = null, defaults = {}) {
   const title = h('input', { type: 'text', value: src.title || '', placeholder: t('entry-title-placeholder') });
   const amount = moneyInput({ value: isNew ? null : src.amount });
   const date = dateInput(src.date);
-  const account = selectEl(accountOptions({ emptyLabel: t('choose-account') }), src.accountId || store.settings.defaultIncomeAccountId || '');
-  const toAccount = selectEl(accountOptions({ emptyLabel: t('choose-account') }), src.toAccountId || '');
+  const account = selectEl(accountOptions({ emptyLabel: t('choose-account'), keep: src.accountId }));
+  pickOption(account, src.accountId, isNew ? store.settings.defaultIncomeAccountId : null);
+  const toAccount = selectEl(accountOptions({ emptyLabel: t('choose-account'), keep: src.toAccountId }), src.toAccountId || '');
   const category = h('select');
   const status = selectEl([
     { value: 'planned', label: t('status-planned') },
@@ -112,7 +117,7 @@ export function openEntryModal(entry = null, defaults = {}) {
   const tags = tagPicker(src.tagIds || defaults.tagIds || []);
 
   function syncType() {
-    const opts = type === 'transfer' ? [] : categoryOptions(type, { emptyLabel: t('no-category') });
+    const opts = type === 'transfer' ? [] : categoryOptions(type, { emptyLabel: t('no-category'), keep: src.categoryId });
     clear(category);
     opts.forEach(o => category.appendChild(h('option', { value: o.value }, o.label)));
     category.value = src.type === type ? (src.categoryId || '') : '';
@@ -310,12 +315,12 @@ export function openQuickEntry({ type: startType = 'expense', amount: startAmoun
   let type = startType === 'income' ? 'income' : 'expense';
   const categoryKey = () => (type === 'income' ? LAST_QUICK_INCOME_CATEGORY : LAST_QUICK_CATEGORY);
   const accountKey = () => (type === 'income' ? LAST_QUICK_INCOME_ACCOUNT : LAST_QUICK_ACCOUNT);
-  const accountFor = () => recall(accountKey()) || store.settings.defaultIncomeAccountId || '';
 
   const amount = moneyInput({ autofocus: true, value: startAmount > 0 ? startAmount : null });
   amount.classList.add('quick-amount');
   const category = selectEl([], '');
-  const account = selectEl(accountOptions(), (startAccount && store.find('accounts', startAccount) ? startAccount : null) || accountFor());
+  const account = selectEl(accountOptions());
+  pickOption(account, startAccount, recall(accountKey()), store.settings.defaultIncomeAccountId);
   const date = dateInput(todayKey());
   const note = h('input', { type: 'text', enterkeyhint: 'done', autocomplete: 'off', value: startNote || '' });
   // The category from a link wins only for the type it was given with.
@@ -387,7 +392,7 @@ export function openQuickEntry({ type: startType = 'expense', amount: startAmoun
   ], type, (value) => {
     type = value;
     fillCategories();
-    account.value = accountFor() || account.value;
+    pickOption(account, recall(accountKey()), store.settings.defaultIncomeAccountId, account.value);
     ruleDefault = null;
     ruleHint.textContent = '';
     // The new type brings its own category list: a pick made for the other
@@ -416,6 +421,7 @@ export function openQuickEntry({ type: startType = 'expense', amount: startAmoun
     const cents = amount.readCents();
     if (cents === null || cents <= 0) return fail(t('err-amount'));
     if (!isDayKey(date.value)) return fail(t('err-date'));
+    if (!account.value) return fail(t('err-account'));
     remember(accountKey(), account.value);
     remember(categoryKey(), category.value);
     const added = store.addQuickEntry({
@@ -463,7 +469,8 @@ export function openQuickEntry({ type: startType = 'expense', amount: startAmoun
 
 export function openAllocationModal({ sourceAccountId = null, until = null, preselect = null } = {}) {
   const today = todayKey();
-  const source = selectEl(accountOptions(), sourceAccountId || store.settings.defaultIncomeAccountId || '');
+  const source = selectEl(accountOptions());
+  pickOption(source, sourceAccountId, store.settings.defaultIncomeAccountId);
   // Bills picked in the month view: cover exactly those, up to the last one.
   let picked = preselect && preselect.length ? new Set(preselect) : null;
   let untilDefault = until || defaultAllocationEnd(store.data, today);
@@ -602,12 +609,16 @@ export function openAccountModal(account = null, { parentId = null } = {}) {
     actions.push({
       label: t('delete'), kind: 'danger', onClick: async (m) => {
         const used = live(store.data.entries).some(e => e.accountId === account.id || e.toAccountId === account.id)
-          || live(store.data.templates).some(x => x.accountId === account.id || x.toAccountId === account.id);
+          || ['templates', 'goals', 'debts', 'rules', 'scenarios'].some(name =>
+            live(store.data[name]).some(x => x.accountId === account.id || x.toAccountId === account.id));
         if (used || hasChildren) {
           showToast(used ? t('err-account-used') : t('err-account-has-envelopes'), { type: 'error', duration: 7000 });
           return false;
         }
-        withUndo(t('toast-account-deleted'), () => store.remove('accounts', account.id));
+        withUndo(t('toast-account-deleted'), () => {
+          store.remove('accounts', account.id);
+          if (store.settings.defaultIncomeAccountId === account.id) store.updateSettings({ defaultIncomeAccountId: null });
+        });
         m.close();
         return true;
       }
@@ -666,8 +677,8 @@ export function openTemplateModal(template = null) {
   const title = h('input', { type: 'text', value: src.title, placeholder: t('template-title-placeholder') });
   const amount = moneyInput({ value: isNew ? null : src.amount });
   const estimate = checkbox(t('template-estimate'), src.amountIsEstimate);
-  const account = selectEl(accountOptions({ emptyLabel: t('choose-account') }), src.accountId || '');
-  const toAccount = selectEl(accountOptions({ emptyLabel: t('choose-account') }), src.toAccountId || '');
+  const account = selectEl(accountOptions({ emptyLabel: t('choose-account'), keep: src.accountId }), src.accountId || '');
+  const toAccount = selectEl(accountOptions({ emptyLabel: t('choose-account'), keep: src.toAccountId }), src.toAccountId || '');
   const category = h('select');
   const freq = selectEl([
     { value: 'monthly', label: t('freq-monthly') },
@@ -698,7 +709,7 @@ export function openTemplateModal(template = null) {
   function syncType() {
     clear(category);
     if (type !== 'transfer') {
-      categoryOptions(type, { emptyLabel: t('no-category') }).forEach(o => category.appendChild(h('option', { value: o.value }, o.label)));
+      categoryOptions(type, { emptyLabel: t('no-category'), keep: src.categoryId }).forEach(o => category.appendChild(h('option', { value: o.value }, o.label)));
       category.value = src.type === type ? (src.categoryId || '') : '';
     }
     toField.style.display = type === 'transfer' ? '' : 'none';
@@ -750,6 +761,7 @@ export function openTemplateModal(template = null) {
       if (type === 'transfer' && (!toAccount.value || toAccount.value === account.value)) return fail(t('err-to-account'));
       if (!isDayKey(startDate.value)) return fail(t('err-date'));
       if (endDate.value && !isDayKey(endDate.value)) return fail(t('err-date'));
+      if (endDate.value && endDate.value < startDate.value) return fail(t('err-end-before-start'));
       const schedule = {
         freq: freq.value,
         interval: freq.value === 'everyNMonths' ? Math.max(2, Number(interval.value) || 2) : 1,

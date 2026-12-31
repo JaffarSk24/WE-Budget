@@ -344,6 +344,8 @@ export const sk = {
 
   // Errors
   'err-date': 'Skontrolujte dátum',
+  'save-failed': 'Zmeny sa nepodarilo uložiť, v prehliadači došlo miesto. Stiahnite si zálohu v nastaveniach.',
+  'err-end-before-start': 'Dátum konca je skôr ako dátum začiatku',
   'err-amount': 'Skontrolujte sumu',
   'err-account': 'Vyberte účet',
   'err-to-account': 'Vyberte iný účet na prevod',
@@ -351,7 +353,7 @@ export const sk = {
   'err-weekdays': 'Vyberte aspoň jeden deň v týždni',
   'err-file': 'Súbor sa nepodarilo načítať',
   'err-no-accounts': 'Najprv pridajte účet',
-  'err-account-used': 'Tento účet má pohyby alebo pravidelné platby. Namiesto toho ho môžete archivovať.',
+  'err-account-used': 'Účet sa používa v operáciách, pravidelných platbách, cieľoch, dlhoch alebo pravidlách. Môžete ho archivovať.',
   'err-account-has-envelopes': 'Najprv odstráňte alebo presuňte obálky tohto účtu',
   'load-error': 'Dátový súbor sa nepodarilo načítať. Ukladanie je vypnuté, aby sa nič nestratilo. Obnovte rozpočet zo zálohy v Nastaveniach.',
 
@@ -446,6 +448,7 @@ export const sk = {
   'goal-deadline-hint': 'Nepovinné',
   'goal-account': 'Účet alebo obálka',
   'goal-account-hint': 'Peniaze na ňom sa rátajú ako nasporené na cieľ.',
+  'goal-follows-payment': 'Suma a termín sa berú z pravidelnej platby „{name}“, zmeníte ich tam',
   'goal-need-account': 'Vyberte účet alebo obálku',
   'goal-of': 'z {amount}',
   'goal-percent': '{n}%',
@@ -627,6 +630,7 @@ export const sk = {
   'toast-bulk-planned': 'Späť v pláne: {n}',
   'toast-bulk-cancelled': 'Zrušené: {n}',
   'toast-bulk-deleted': 'Odstránené: {n}',
+  'bulk-nothing': 'Nič sa nezmenilo: na označené riadky sa to nedá použiť',
   'toast-bulk-moved': 'Presunuté: {n}',
   'toast-bulk-account': 'Účet zmenený: {n}',
   'bulk-date-title': 'Presunúť položky: {n}',
@@ -813,6 +817,7 @@ export const sk = {
   'import-col-note': 'Poznámka',
   'import-col-balance': 'Zostatok',
   'import-col-state': 'Stav',
+  'import-col-direction': 'Debet alebo kredit',
   'import-need-columns': 'Je potrebný dátum a suma (alebo odchádzajúce a prichádzajúce).',
   'import-no-rows': 'Nenašiel sa žiadny riadok s dátumom a sumou. Skontrolujte stĺpce.',
   'import-preview': 'Prvé riadky',

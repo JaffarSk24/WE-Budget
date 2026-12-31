@@ -3,9 +3,18 @@ import { Store, memoryAdapter } from '../src/store.js';
 import { SyncEngine, syncAction } from '../src/sync/engine.js';
 import { mergeBudgets, dedupeOccurrences } from '../src/sync/merge.js';
 import { makeAccount, makeEntry, makeTemplate, emptyData, live } from '../src/model.js';
+import { buildDemo } from '../src/demo.js';
 
 // One shared fake cloud file and a bridge per device, shaped like the
 // Electron preload: every call resolves to { ok, ... }.
+// `cloud.onDownload` / `cloud.onUpload`: something that happens on the
+// device while the file is on its way, once.
+async function during(cloud, name) {
+  const what = cloud[name];
+  cloud[name] = null;
+  if (what) await what();
+}
+
 function fakeCloud() {
   const cloud = { file: null, writes: 0 };
   cloud.bridge = () => {
@@ -20,8 +29,9 @@ function fakeCloud() {
       meta: async () => cloud.file
         ? { ok: true, exists: true, fileId: cloud.file.id, version: cloud.file.version }
         : { ok: true, exists: false },
-      download: async () => ({ ok: true, content: cloud.file.content, version: cloud.file.version, fileId: cloud.file.id }),
+      download: async () => (await during(cloud, 'onDownload')) || ({ ok: true, content: cloud.file.content, version: cloud.file.version, fileId: cloud.file.id }),
       upload: async (content) => {
+        await during(cloud, 'onUpload');
         cloud.writes++;
         cloud.file = { id: 'file-1', version: String(cloud.writes), content };
         return { ok: true, fileId: 'file-1', version: cloud.file.version };
@@ -409,5 +419,130 @@ describe('dropped sign-in', () => {
     expect(login.ok).toBe(true);
     expect(d.engine.state.status).toBe('idle');
     expect(d.engine.state.reauthReason).toBeNull();
+  });
+});
+
+describe('work that must not get lost', () => {
+  it('keeps an edit made while the cloud copy was coming down', async () => {
+    const cloud = fakeCloud();
+    const { a, b } = await shared(cloud);
+    a.store.add('entries', makeEntry({ date: '2026-10-09', title: 'From A', amount: 100, accountId: accountOf(a) }));
+    await a.engine.flush();
+    cloud.onDownload = async () => { b.store.add('entries', makeEntry({ date: '2026-10-10', title: 'Typed on B', amount: 200, accountId: accountOf(b) })); };
+    await b.engine.sync('focus');
+    expect(titles(b)).toEqual(['From A', 'Phone', 'Rent', 'Typed on B']);
+    await b.engine.flush();
+    expect(cloudTitles(cloud)).toContain('Typed on B');
+  });
+
+  it('sends an edit made during an upload with the next one', async () => {
+    const cloud = fakeCloud();
+    const { a } = await shared(cloud);
+    a.store.add('entries', makeEntry({ date: '2026-10-09', title: 'First', amount: 100, accountId: accountOf(a) }));
+    cloud.onUpload = async () => { a.store.add('entries', makeEntry({ date: '2026-10-10', title: 'Second', amount: 200, accountId: accountOf(a) })); };
+    await a.engine.sync('manual');
+    expect(a.engine.state.pending).toBe(true);
+    await a.engine.flush();
+    expect(cloudTitles(cloud)).toContain('Second');
+  });
+
+  it('takes the budget back from the cloud when the local file is gone or damaged', async () => {
+    for (const left of [null, '{"entries": [']) {
+      const cloud = fakeCloud();
+      const { a } = await shared(cloud);
+      const saved = await a.bridge.getState();
+      const again = device(cloud);
+      again.store = new Store(memoryAdapter(left), { today: () => '2026-10-05' });
+      await again.bridge.setState(saved);
+      again.engine = new SyncEngine({ store: again.store, bridge: again.bridge });
+      await again.engine.init({ auto: false });
+      await again.engine.flush();
+      expect(titles(again)).toEqual(['Phone', 'Rent']);
+      expect(cloudTitles(cloud)).toEqual(['Phone', 'Rent']);
+    }
+  });
+
+  it('merges a budget started over a lost file instead of replacing the cloud', async () => {
+    const cloud = fakeCloud();
+    const { a } = await shared(cloud);
+    const saved = await a.bridge.getState();
+    const again = device(cloud);
+    await again.bridge.setState(saved);
+    again.store.setupFresh({ accounts: [{ name: 'New' }], trackingStart: '2026-10-05' });
+    await again.engine.init({ auto: false });
+    await again.engine.flush();
+    expect(cloudTitles(cloud)).toEqual(['Phone', 'Rent']);
+  });
+
+  it('replaces the demo with the real budget on sign-in, keeping a copy', async () => {
+    const cloud = fakeCloud();
+    await shared(cloud);
+    const phone = device(cloud);
+    phone.store.replaceAll(buildDemo('2026-10-05', 'en'));
+    await start(phone);
+    expect(titles(phone)).toEqual(['Phone', 'Rent']);
+    expect(phone.copies.map(c => c.tag)).toEqual(['premerge']);
+    expect(phone.store.settings.demo).toBeUndefined();
+  });
+
+  it('does not let the default settings of a new device win', async () => {
+    const cloud = fakeCloud();
+    await shared(cloud);
+    const fresh = device(cloud);
+    fresh.store.setupFresh({ accounts: [{ name: 'Cash' }], trackingStart: '2026-10-05' });
+    await start(fresh);
+    expect(fresh.store.settings.trackingStart).toBe('2026-10-01');
+  });
+});
+
+describe('settings changed on two devices', () => {
+  it('both changes stay', async () => {
+    const cloud = fakeCloud();
+    const { a, b } = await shared(cloud);
+    a.store.updateSettings({ theme: 'light' });
+    await tick();
+    b.store.updateSettings({ reminderTime: '21:00' });
+    await a.engine.flush();
+    await b.engine.sync('manual');
+    await a.engine.sync('manual');
+    [a, b].forEach(d => expect(d.store.settings).toMatchObject({ theme: 'light', reminderTime: '21:00' }));
+  });
+});
+
+describe('a device that creates payments before it has synced', () => {
+  const monthly = (accountId) => makeTemplate({ title: 'Gym', type: 'expense', amount: 3000, accountId, schedule: { freq: 'monthly', day: 12, startDate: '2026-10-01' } });
+  async function away() {
+    const cloud = fakeCloud();
+    const { a, b } = await shared(cloud);
+    a.store.saveTemplate(monthly(accountOf(a)));
+    await a.engine.flush();
+    await b.engine.sync('focus');
+    await tick();
+    const gym = (d) => live(d.store.data.entries).filter(e => e.title === 'Gym').map(e => `${e.date}:${e.amount}`).sort();
+    return { a, b, gym };
+  }
+  // The next month on both: the plan reaches one month further.
+  const later = (d) => { d.store.today = () => '2026-11-05'; d.store.generate(); };
+
+  it('does not bring back what was deleted or undo what was changed', async () => {
+    const { a, b, gym } = await away();
+    later(a);
+    await tick();
+    const added = live(a.store.data.entries).filter(e => e.title === 'Gym').sort((x, y) => x.date.localeCompare(y.date));
+    a.store.remove('entries', added.at(-1).id);
+    a.store.update('entries', added.at(-2).id, { amount: 3500 });
+    await a.engine.flush();
+    later(b);
+    await b.engine.sync('focus');
+    expect(gym(b)).toEqual(gym(a));
+  });
+
+  it('creates nothing for a recurring payment deleted elsewhere', async () => {
+    const { a, b, gym } = await away();
+    a.store.removeTemplate(a.store.list('templates')[0].id);
+    await a.engine.flush();
+    later(b);
+    await b.engine.sync('focus');
+    expect(gym(b)).toEqual([]);
   });
 });

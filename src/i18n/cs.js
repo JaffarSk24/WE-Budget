@@ -344,6 +344,8 @@ export const cs = {
 
   // Errors
   'err-date': 'Zkontroluj datum',
+  'save-failed': 'Změny se nepodařilo uložit, v prohlížeči došlo místo. Stáhni si zálohu v nastavení.',
+  'err-end-before-start': 'Datum konce je dřív než datum začátku',
   'err-amount': 'Zkontroluj částku',
   'err-account': 'Vyber účet',
   'err-to-account': 'Vyber jiný účet pro převod',
@@ -351,7 +353,7 @@ export const cs = {
   'err-weekdays': 'Vyber aspoň jeden den v týdnu',
   'err-file': 'Soubor se nepodařilo přečíst',
   'err-no-accounts': 'Nejdřív přidej účet',
-  'err-account-used': 'Na tomto účtu jsou pohyby nebo pravidelné platby. Místo smazání ho můžeš archivovat.',
+  'err-account-used': 'Účet se používá v operacích, pravidelných platbách, cílech, dluzích nebo pravidlech. Můžeš ho archivovat.',
   'err-account-has-envelopes': 'Nejdřív smaž nebo přesuň obálky tohoto účtu',
   'load-error': 'Datový soubor se nepodařilo přečíst. Ukládání je vypnuté, aby se nic neztratilo. Obnov rozpočet ze zálohy v Nastavení.',
 
@@ -446,6 +448,7 @@ export const cs = {
   'goal-deadline-hint': 'Nepovinné',
   'goal-account': 'Účet nebo obálka',
   'goal-account-hint': 'Peníze na něm se počítají jako naspořené na cíl.',
+  'goal-follows-payment': 'Částka a termín se berou z pravidelné platby „{name}“, změníš je tam',
   'goal-need-account': 'Vyber účet nebo obálku',
   'goal-of': 'z {amount}',
   'goal-percent': '{n}%',
@@ -627,6 +630,7 @@ export const cs = {
   'toast-bulk-planned': 'Zpět v plánu: {n}',
   'toast-bulk-cancelled': 'Zrušeno: {n}',
   'toast-bulk-deleted': 'Smazáno: {n}',
+  'bulk-nothing': 'Nic se nezměnilo: na označené řádky to nejde použít',
   'toast-bulk-moved': 'Přesunuto: {n}',
   'toast-bulk-account': 'Účet změněn: {n}',
   'bulk-date-title': 'Přesunout položky: {n}',
@@ -813,6 +817,7 @@ export const cs = {
   'import-col-note': 'Poznámka',
   'import-col-balance': 'Zůstatek',
   'import-col-state': 'Stav',
+  'import-col-direction': 'Debet nebo kredit',
   'import-need-columns': 'Je potřeba datum a částka (nebo výdaj a příjem).',
   'import-no-rows': 'Nenašel se žádný řádek s datem a částkou. Zkontroluj sloupce.',
   'import-preview': 'První řádky',

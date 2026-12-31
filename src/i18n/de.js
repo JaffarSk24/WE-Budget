@@ -344,6 +344,8 @@ export const de = {
 
   // Errors
   'err-date': 'Prüfe das Datum',
+  'save-failed': 'Änderungen konnten nicht gespeichert werden, der Speicher des Browsers ist voll. Lade in den Einstellungen eine Sicherung herunter.',
+  'err-end-before-start': 'Das Enddatum liegt vor dem Startdatum',
   'err-amount': 'Prüfe den Betrag',
   'err-account': 'Wähle ein Konto',
   'err-to-account': 'Wähle ein anderes Zielkonto',
@@ -351,7 +353,7 @@ export const de = {
   'err-weekdays': 'Wähle mindestens einen Wochentag',
   'err-file': 'Die Datei konnte nicht gelesen werden',
   'err-no-accounts': 'Lege zuerst ein Konto an',
-  'err-account-used': 'Dieses Konto hat Umsätze oder wiederkehrende Zahlungen. Du kannst es stattdessen archivieren.',
+  'err-account-used': 'Das Konto wird in Buchungen, wiederkehrenden Zahlungen, Zielen, Schulden oder Regeln verwendet. Du kannst es archivieren.',
   'err-account-has-envelopes': 'Lösche oder verschiebe zuerst die Umschläge dieses Kontos',
   'load-error': 'Die Datendatei konnte nicht gelesen werden. Speichern ist ausgeschaltet, damit nichts verloren geht. Stelle dein Budget in den Einstellungen aus einer Sicherung wieder her.',
 
@@ -446,6 +448,7 @@ export const de = {
   'goal-deadline-hint': 'Optional',
   'goal-account': 'Konto oder Umschlag',
   'goal-account-hint': 'Das Geld darauf zählt als für das Ziel gespart.',
+  'goal-follows-payment': 'Betrag und Termin kommen aus der wiederkehrenden Zahlung „{name}“ und werden dort geändert',
   'goal-need-account': 'Wähle ein Konto oder einen Umschlag',
   'goal-of': 'von {amount}',
   'goal-percent': '{n}%',
@@ -627,6 +630,7 @@ export const de = {
   'toast-bulk-planned': 'Zurück im Plan: {n}',
   'toast-bulk-cancelled': 'Storniert: {n}',
   'toast-bulk-deleted': 'Gelöscht: {n}',
+  'bulk-nothing': 'Nichts geändert: das passt nicht zu den markierten Zeilen',
   'toast-bulk-moved': 'Verschoben: {n}',
   'toast-bulk-account': 'Konto geändert: {n}',
   'bulk-date-title': 'Einträge verschieben: {n}',
@@ -813,6 +817,7 @@ export const de = {
   'import-col-note': 'Notiz',
   'import-col-balance': 'Saldo',
   'import-col-state': 'Status',
+  'import-col-direction': 'Soll oder Haben',
   'import-need-columns': 'Nötig sind ein Datum und ein Betrag (oder Soll und Haben).',
   'import-no-rows': 'Keine Zeile mit Datum und Betrag gefunden. Prüfe die Spalten.',
   'import-preview': 'Erste Zeilen',

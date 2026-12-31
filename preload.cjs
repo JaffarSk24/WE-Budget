@@ -11,7 +11,12 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('weStorage', {
   // Synchronous read at startup: the store initializes before the first render.
-  load: () => ipcRenderer.sendSync('storage:load'),
+  // A file that exists but cannot be read is an error, not an empty budget.
+  load: () => {
+    const result = ipcRenderer.sendSync('storage:load');
+    if (result && result.error) throw new Error(result.error);
+    return result;
+  },
   save: (json) => ipcRenderer.send('storage:save', json),
   backupsFolder: () => ipcRenderer.invoke('storage:open-backups'),
   keepCopy: (tag, json) => ipcRenderer.send('storage:keep-copy', tag, json)

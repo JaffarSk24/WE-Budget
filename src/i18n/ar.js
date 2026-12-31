@@ -352,6 +352,8 @@ export const ar = {
 
   // Errors
   'err-date': 'تحقق من التاريخ',
+  'save-failed': 'تعذر حفظ التغييرات لأن مساحة المتصفح ممتلئة. نزّل نسخة احتياطية من الإعدادات.',
+  'err-end-before-start': 'تاريخ الانتهاء يسبق تاريخ البدء',
   'err-amount': 'تحقق من المبلغ',
   'err-account': 'اختر حسابًا',
   'err-to-account': 'اختر حسابًا آخر للتحويل إليه',
@@ -359,7 +361,7 @@ export const ar = {
   'err-weekdays': 'اختر يومًا واحدًا على الأقل من الأسبوع',
   'err-file': 'تعذرت قراءة الملف',
   'err-no-accounts': 'أضف حسابًا أولًا',
-  'err-account-used': 'لهذا الحساب حركات أو دفعات متكررة. يمكنك أرشفته بدلًا من ذلك.',
+  'err-account-used': 'الحساب مستخدم في عمليات أو دفعات متكررة أو أهداف أو ديون أو قواعد. يمكنك أرشفته.',
   'err-account-has-envelopes': 'احذف ظروف هذا الحساب أو انقلها أولًا',
   'load-error': 'تعذرت قراءة ملف البيانات. أُوقف الحفظ كي لا يضيع شيء. استعد ميزانيتك من نسخة احتياطية في الإعدادات.',
 
@@ -454,6 +456,7 @@ export const ar = {
   'goal-deadline-hint': 'اختياري',
   'goal-account': 'الحساب أو الظرف',
   'goal-account-hint': 'المال فيه يُحتسب مدَّخرًا للهدف.',
+  'goal-follows-payment': 'المبلغ والتاريخ مأخوذان من الدفعة المتكررة «{name}»، غيّرهما هناك',
   'goal-need-account': 'اختر حسابًا أو ظرفًا',
   'goal-of': 'من {amount}',
   'goal-percent': '{n}%',
@@ -637,6 +640,7 @@ export const ar = {
   'toast-bulk-planned': 'أُعيد إلى الخطة: {n}',
   'toast-bulk-cancelled': 'أُلغي: {n}',
   'toast-bulk-deleted': 'حُذف: {n}',
+  'bulk-nothing': 'لم يتغير شيء، فهذا لا يناسب الصفوف المحددة',
   'toast-bulk-moved': 'نُقل: {n}',
   'toast-bulk-account': 'تغيّر الحساب: {n}',
   'bulk-date-title': 'نقل البنود: {n}',
@@ -833,6 +837,7 @@ export const ar = {
   'import-col-note': 'ملاحظة',
   'import-col-balance': 'الرصيد',
   'import-col-state': 'الحالة',
+  'import-col-direction': 'مدين أو دائن',
   'import-need-columns': 'يلزم تاريخ ومبلغ (أو صادر ووارد).',
   'import-no-rows': 'لم يُعثر على صف بتاريخ ومبلغ. تحقق من الأعمدة.',
   'import-preview': 'الصفوف الأولى',

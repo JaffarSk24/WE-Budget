@@ -274,7 +274,7 @@ function categoriesSection(root) {
       });
     }
     const used = live(store.data.entries).some(e => e.categoryId === c.id || (hasSplits(e) && e.splits.some(p => p.categoryId === c.id)))
-      || live(store.data.templates).some(x => x.categoryId === c.id);
+      || ['templates', 'rules', 'debts', 'scenarios'].some(name => live(store.data[name]).some(x => x.categoryId === c.id));
     return h('tr', { class: c.archived ? 'is-archived' : '' },
       h('td', {}, name),
       h('td', {}, t(`type-${c.type}`)),
@@ -290,7 +290,7 @@ function categoriesSection(root) {
         }, icon('trash-2'))));
   });
 
-  const newName = h('input', { type: 'text', placeholder: t('cat-new-placeholder') });
+  const newName = h('input', { type: 'text', placeholder: t('cat-new-placeholder'), 'data-draft': 'category' });
   const newType = selectEl([{ value: 'expense', label: t('type-expense') }, { value: 'income', label: t('type-income') }], 'expense');
   const add = () => {
     if (!newName.value.trim()) return;
@@ -321,7 +321,7 @@ export function renderSettings(root) {
 
   const currency = selectEl(CURRENCIES.map(c => ({ value: c, label: c })), s.currency);
   currency.addEventListener('change', () => store.updateSettings({ currency: currency.value }));
-  const incomeAccount = selectEl(accountOptions({ emptyLabel: t('choose-account') }), s.defaultIncomeAccountId || '');
+  const incomeAccount = selectEl(accountOptions({ emptyLabel: t('choose-account'), keep: s.defaultIncomeAccountId }), s.defaultIncomeAccountId || '');
   incomeAccount.addEventListener('change', () => store.updateSettings({ defaultIncomeAccountId: incomeAccount.value || null }));
   const horizon = selectEl([1, 2, 3, 6, 12].map(n => ({ value: String(n), label: tn('months-n', n) })), String(s.forecastMonths || 3));
   horizon.addEventListener('change', () => { store.updateSettings({ forecastMonths: Number(horizon.value) }); store.generate(); });

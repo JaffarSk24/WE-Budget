@@ -36,13 +36,13 @@ export function openScenarioModal(scenario = null, { onSaved = null } = {}) {
     { value: 'monthly', label: t('whatif-repeat-monthly') }
   ], src.repeat);
   const months = h('input', { type: 'number', min: 1, max: 120, step: 1, value: src.months || '', placeholder: t('whatif-months-placeholder') });
-  const account = selectEl(accountOptions({ emptyLabel: t('choose-account') }), src.accountId || '');
+  const account = selectEl(accountOptions({ emptyLabel: t('choose-account'), keep: src.accountId }), src.accountId || '');
   const category = h('select');
   const monthsField = field(t('whatif-months-field'), months, t('whatif-months-hint'));
 
   function syncType() {
     clear(category);
-    categoryOptions(type, { emptyLabel: t('no-category') }).forEach(o => category.appendChild(h('option', { value: o.value }, o.label)));
+    categoryOptions(type, { emptyLabel: t('no-category'), keep: src.categoryId }).forEach(o => category.appendChild(h('option', { value: o.value }, o.label)));
     category.value = src.type === type ? (src.categoryId || '') : '';
   }
   function syncRepeat() {

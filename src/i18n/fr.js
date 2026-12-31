@@ -344,6 +344,8 @@ export const fr = {
 
   // Errors
   'err-date': 'Vérifiez la date',
+  'save-failed': 'Impossible d’enregistrer les modifications, le navigateur manque d’espace. Téléchargez une sauvegarde dans les réglages.',
+  'err-end-before-start': 'La date de fin précède la date de début',
   'err-amount': 'Vérifiez le montant',
   'err-account': 'Choisissez un compte',
   'err-to-account': 'Choisissez un autre compte de destination',
@@ -351,7 +353,7 @@ export const fr = {
   'err-weekdays': 'Choisissez au moins un jour de la semaine',
   'err-file': 'Impossible de lire le fichier',
   'err-no-accounts': 'Ajoutez d’abord un compte',
-  'err-account-used': 'Ce compte a des opérations ou des paiements récurrents. Vous pouvez l’archiver à la place.',
+  'err-account-used': 'Le compte est utilisé par des opérations, des paiements récurrents, des objectifs, des dettes ou des règles. Vous pouvez l’archiver.',
   'err-account-has-envelopes': 'Supprimez ou déplacez d’abord les enveloppes de ce compte',
   'load-error': 'Le fichier de données est illisible. L’enregistrement est désactivé pour ne rien perdre. Restaurez votre budget depuis une sauvegarde dans les Paramètres.',
 
@@ -446,6 +448,7 @@ export const fr = {
   'goal-deadline-hint': 'Facultatif',
   'goal-account': 'Compte ou enveloppe',
   'goal-account-hint': 'L’argent qui s’y trouve compte comme épargné pour l’objectif.',
+  'goal-follows-payment': 'Le montant et la date viennent du paiement récurrent « {name} », modifiez-les à cet endroit',
   'goal-need-account': 'Choisissez un compte ou une enveloppe',
   'goal-of': 'sur {amount}',
   'goal-percent': '{n}%',
@@ -627,6 +630,7 @@ export const fr = {
   'toast-bulk-planned': 'Remis au plan : {n}',
   'toast-bulk-cancelled': 'Annulés : {n}',
   'toast-bulk-deleted': 'Supprimés : {n}',
+  'bulk-nothing': 'Rien n’a changé, cela ne s’applique pas aux lignes cochées',
   'toast-bulk-moved': 'Déplacés : {n}',
   'toast-bulk-account': 'Compte changé : {n}',
   'bulk-date-title': 'Déplacer les opérations : {n}',
@@ -813,6 +817,7 @@ export const fr = {
   'import-col-note': 'Note',
   'import-col-balance': 'Solde',
   'import-col-state': 'État',
+  'import-col-direction': 'Débit ou crédit',
   'import-need-columns': 'Il faut une date et un montant (ou des sorties et des entrées).',
   'import-no-rows': 'Aucune ligne avec une date et un montant n’a été trouvée. Vérifiez les colonnes.',
   'import-preview': 'Premières lignes',

@@ -344,6 +344,8 @@ export const ur = {
 
   // Errors
   'err-date': 'تاریخ چیک کریں',
+  'save-failed': 'تبدیلیاں محفوظ نہیں ہو سکیں، براؤزر میں جگہ ختم ہو گئی ہے۔ ترتیبات سے بیک اپ ڈاؤن لوڈ کریں۔',
+  'err-end-before-start': 'اختتام کی تاریخ آغاز کی تاریخ سے پہلے ہے',
   'err-amount': 'رقم چیک کریں',
   'err-account': 'اکاؤنٹ منتخب کریں',
   'err-to-account': 'ٹرانسفر کے لیے کوئی دوسرا اکاؤنٹ منتخب کریں',
@@ -351,7 +353,7 @@ export const ur = {
   'err-weekdays': 'ہفتے کا کم از کم ایک دن چنیں',
   'err-file': 'فائل پڑھی نہیں جا سکی',
   'err-no-accounts': 'پہلے ایک اکاؤنٹ شامل کریں',
-  'err-account-used': 'اس اکاؤنٹ پر سرگرمی یا باقاعدہ ادائیگیاں ہیں۔ آپ اسے آرکائیو کر سکتے ہیں۔',
+  'err-account-used': 'یہ اکاؤنٹ اندراجات، باقاعدہ ادائیگیوں، اہداف، قرضوں یا قواعد میں استعمال ہو رہا ہے۔ آپ اسے آرکائیو کر سکتے ہیں۔',
   'err-account-has-envelopes': 'پہلے اس اکاؤنٹ کے لفافے حذف یا منتقل کریں',
   'load-error': 'ڈیٹا فائل پڑھی نہیں جا سکی۔ محفوظ کرنا بند کر دیا گیا ہے تاکہ کچھ ضائع نہ ہو۔ ترتیبات میں بیک اپ سے اپنا بجٹ بحال کریں۔',
 
@@ -446,6 +448,7 @@ export const ur = {
   'goal-deadline-hint': 'اختیاری',
   'goal-account': 'اکاؤنٹ یا لفافہ',
   'goal-account-hint': 'اس پر موجود رقم ہدف کی بچت میں شمار ہوتی ہے۔',
+  'goal-follows-payment': 'رقم اور تاریخ باقاعدہ ادائیگی «{name}» سے آتی ہیں، انہیں وہیں بدلیں',
   'goal-need-account': 'اکاؤنٹ یا لفافہ منتخب کریں',
   'goal-of': '{amount} میں سے',
   'goal-percent': '{n}%',
@@ -627,6 +630,7 @@ export const ur = {
   'toast-bulk-planned': 'منصوبے میں واپس: {n}',
   'toast-bulk-cancelled': 'منسوخ: {n}',
   'toast-bulk-deleted': 'حذف: {n}',
+  'bulk-nothing': 'کچھ نہیں بدلا، یہ نشان زدہ قطاروں پر لاگو نہیں ہوتا',
   'toast-bulk-moved': 'منتقل: {n}',
   'toast-bulk-account': 'اکاؤنٹ تبدیل: {n}',
   'bulk-date-title': 'اندراجات منتقل کریں: {n}',
@@ -813,6 +817,7 @@ export const ur = {
   'import-col-note': 'نوٹ',
   'import-col-balance': 'بیلنس',
   'import-col-state': 'حالت',
+  'import-col-direction': 'ڈیبٹ یا کریڈٹ',
   'import-need-columns': 'تاریخ اور رقم (یا رقم نکلی اور رقم آئی) درکار ہیں۔',
   'import-no-rows': 'تاریخ اور رقم والی کوئی قطار نہیں ملی۔ کالم چیک کریں۔',
   'import-preview': 'پہلی قطاریں',
