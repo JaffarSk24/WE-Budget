@@ -272,18 +272,23 @@ const cell = (row, i) => (i === undefined || i === -1 ? '' : String(row[i] ?? ''
 
 // Turns the table under the header into bank rows. Rows without a date or
 // an amount, zero amounts and (with a state column) unfinished payments are
-// left out and counted. A fee is taken off the amount: Revolut lists a
-// card payment of -10.00 with a fee of 0.50 as one -10.50 on the account.
+// left out; `skipped` lists each with its line and the reason, so nothing
+// disappears silently. A fee is taken off the amount: Revolut lists a card
+// payment of -10.00 with a fee of 0.50 as one -10.50 on the account.
 export function normalizeRows(table, headerIndex, mapping, { dateOrder = 'dmy' } = {}) {
   const rows = [];
-  let invalid = 0;
-  let pending = 0;
+  const skipped = [];
   table.slice(headerIndex + 1).forEach((row, i) => {
+    // `value`: what the column in question holds.
+    const skip = (reason, value) => skipped.push({
+      line: headerIndex + 2 + i, reason, value: value || '',
+      text: row.map(c => String(c ?? '').trim()).filter(Boolean).join(' · ')
+    });
     if (!row.some(c => String(c).trim())) return;
     if (mapping.state !== -1) {
       const state = normalizeText(cell(row, mapping.state));
       if (state && !['completed', 'booked', 'zauctovane', 'zauctovano', 'done', 'settled'].includes(state)) {
-        pending++;
+        skip('state', cell(row, mapping.state));
         return;
       }
     }
@@ -300,11 +305,9 @@ export function normalizeRows(table, headerIndex, mapping, { dateOrder = 'dmy' }
     }
     const fee = parseBankAmount(cell(row, mapping.fee));
     if (amount !== null && fee) amount -= Math.abs(fee);
-    if (!date || amount === null) {
-      invalid++;
-      return;
-    }
-    if (amount === 0) return;
+    if (!date) return skip('date', cell(row, mapping.date));
+    if (amount === null) return skip('amount', mapping.amount !== -1 ? cell(row, mapping.amount) : '');
+    if (amount === 0) return skip('zero');
     const description = cell(row, mapping.description);
     const counterparty = cell(row, mapping.counterparty);
     rows.push({
@@ -318,7 +321,7 @@ export function normalizeRows(table, headerIndex, mapping, { dateOrder = 'dmy' }
       balance: mapping.balance === -1 ? null : parseBankAmount(cell(row, mapping.balance))
     });
   });
-  return { rows, invalid, pending };
+  return { rows, skipped };
 }
 
 // The balance after the statement's last payment. Statements come newest
@@ -375,7 +378,7 @@ export function readStatement(text, { mapping = null, dateOrder = null } = {}) {
   const dates = table.slice(headerIndex + 1).map(r => cell(r, used.date));
   const detectedOrder = detectDateOrder(dates);
   const order = dateOrder || (detectedOrder === 'ambiguous' ? 'dmy' : detectedOrder);
-  const result = mappingComplete(used) ? normalizeRows(table, headerIndex, used, { dateOrder: order }) : { rows: [], invalid: 0, pending: 0 };
+  const result = mappingComplete(used) ? normalizeRows(table, headerIndex, used, { dateOrder: order }) : { rows: [], skipped: [] };
   return {
     delimiter, table, headerIndex, header, preset: mapping ? 'saved' : detected.preset,
     mapping: used, dateOrder: order, dateAmbiguous: detectedOrder === 'ambiguous', ...result

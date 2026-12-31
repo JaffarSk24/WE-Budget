@@ -96,7 +96,9 @@ describe('reading a statement', () => {
   it('reads a Revolut statement: completed rows only, the fee taken off', () => {
     const r = readStatement(REVOLUT);
     expect(r.preset).toBe('revolut');
-    expect(r.pending).toBe(1);
+    expect(r.skipped).toHaveLength(1);
+    expect(r.skipped[0]).toMatchObject({ reason: 'state' });
+    expect(r.skipped[0].value).toBeTruthy();
     expect(r.rows.map(x => [x.date, x.amount, x.description])).toEqual([
       ['2026-03-03', -350, 'Coffee Corner'],
       ['2026-03-06', -2050, 'Example Shop'],
@@ -310,5 +312,24 @@ describe('amounts and layouts seen in other banks', () => {
     data.entries.push(pay);
     const proposal = matchStatement(data, acc.id, keyed, '2026-03-20')[0];
     expect(proposal).toMatchObject({ action: 'match', entryId: pay.id });
+  });
+});
+
+describe('lines left out', () => {
+  it('each is listed with its line, its reason and its text', () => {
+    const { rows, skipped } = readStatement([
+      'Date,Amount,Description',
+      '2026-03-01,-5.00,Bakery',
+      'soon,-6.00,Kiosk',
+      '2026-03-02,n/a,Museum',
+      ',-7.00,Cinema',
+      '2026-03-03,,Library',
+      '2026-03-04,0.00,Card check'
+    ].join('\n'));
+    expect(rows.map(r => r.description)).toEqual(['Bakery']);
+    expect(skipped.map(s => [s.line, s.reason, s.value])).toEqual([
+      [3, 'date', 'soon'], [4, 'amount', 'n/a'], [5, 'date', ''], [6, 'amount', ''], [7, 'zero', '']
+    ]);
+    expect(skipped[0].text).toBe('soon · -6.00 · Kiosk');
   });
 });
