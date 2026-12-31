@@ -22,7 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { signInPage } = require('./signin-page.cjs');
-const { DRIVE_SCOPE, grantsDrive, isInsufficientScope, pendingSignIn, PLAIN_NAME, ENCRYPTED_NAME, pickMain } = require('./cloud-utils.cjs');
+const { DRIVE_SCOPE, grantsDrive, isInsufficientScope, pendingSignIn, PLAIN_NAME, ENCRYPTED_NAME, pickMain, copyName, pickCopies } = require('./cloud-utils.cjs');
 
 const SCOPES = [
   DRIVE_SCOPE,
@@ -438,6 +438,14 @@ class Cloud {
     return this.guard(async () => pickMain(await this.listFiles()));
   }
 
+  // The dated copies in the same folder (see saveCopy in src/sync/engine.js).
+  copies() {
+    return this.guard(async () => {
+      const res = await this.api(`${DRIVE}/files?spaces=appDataFolder&q=trashed%3Dfalse&pageSize=200&fields=files(id,name,modifiedTime)`);
+      return { copies: pickCopies((await res.json()).files) };
+    });
+  }
+
   download(fileId) {
     return this.guard(async () => {
       const meta = await (await this.api(`${DRIVE}/files/${fileId}?fields=id,version`)).json();
@@ -453,12 +461,13 @@ class Cloud {
   // encrypted name. Writing over an existing file also sets its name, so
   // turning encryption on or off renames the one file in the same request
   // and there is never a moment with two budgets in the cloud.
-  upload(content, fileId = null, encrypted = false) {
+  // `copyDay`: the content is that day's dated copy, not the budget file.
+  upload(content, fileId = null, encrypted = false, copyDay = null) {
     return this.guard(async () => {
       if (typeof content !== 'string' || !content) throw new Error('empty_upload');
       JSON.parse(content);
       const body = zlib.gzipSync(Buffer.from(content, 'utf8'));
-      const name = encrypted ? ENCRYPTED_NAME : PLAIN_NAME;
+      const name = copyDay ? copyName(copyDay, encrypted) : encrypted ? ENCRYPTED_NAME : PLAIN_NAME;
       const multipart = (metadata) => {
         const boundary = 'we-budget-' + crypto.randomBytes(8).toString('hex');
         return {

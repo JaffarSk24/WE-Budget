@@ -386,6 +386,18 @@ export class Store {
     return next;
   }
 
+  // The budget file is damaged and a copy takes its place. Unlike a restore
+  // someone chooses over a working budget, the records keep their own times:
+  // the next sync then merges them with the cloud and the newer ones win.
+  recover(raw) {
+    this.data = normalizeData(raw);
+    this.loadError = null;
+    this.changed('restore');
+    this.save();
+    this.emit();
+    return this.data;
+  }
+
   // Takes a document that came from sync as it is, keeping its dataset.
   applySynced(raw) {
     const next = normalizeData(raw);
@@ -589,6 +601,39 @@ export class Store {
       }
     });
     this.generate(today);
+  }
+
+  // A recurring payment costs a different amount from this payment on: the
+  // template, this payment's plan and every open payment after it. Earlier
+  // ones and those already set aside keep theirs. Returns how many later
+  // payments changed.
+  setAmountFrom(entryId, amount) {
+    const entry = this.find('entries', entryId);
+    const template = entry && entry.templateId ? this.find('templates', entry.templateId) : null;
+    if (!template) return 0;
+    const day = entry.occurrence || entry.date;
+    let changed = 0;
+    this.commit(data => {
+      const now = nowIso();
+      const rec = data.templates.find(x => x.id === template.id);
+      Object.assign(rec, { amount, updatedAt: now });
+      live(data.entries).forEach(e => {
+        if (e.templateId !== rec.id) return;
+        const own = e.occurrence || e.date;
+        if (e.id === entry.id) {
+          // What was planned for a paid one stays on record.
+          if (e.status !== 'done') Object.assign(e, { plannedAmount: amount, updatedAt: now });
+        } else if (own > day && e.status === 'planned') {
+          const next = amountFor(rec, own);
+          if (e.amount === next && e.plannedAmount === next) return;
+          Object.assign(e, { amount: next, plannedAmount: next, updatedAt: now });
+          Object.assign(e, fitSplits(e));
+          changed++;
+        }
+      });
+    });
+    this.followSaveAhead();
+    return changed;
   }
 
   // Payments already set aside, paid or skipped take over the new day of

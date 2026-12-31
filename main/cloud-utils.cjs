@@ -52,4 +52,24 @@ function pickMain(files) {
   };
 }
 
-module.exports = { DRIVE_SCOPE, grantsDrive, isInsufficientScope, pendingSignIn, PLAIN_NAME, ENCRYPTED_NAME, pickMain };
+// Dated copies of the budget, one a day, next to it in the same folder.
+// Their names never match the budget file's, so no version of the app takes
+// a copy for the budget. Same names in src/web/cloud-web.js.
+const COPY_PREFIX = 'we-budget-copy-';
+
+function copyName(day, encrypted) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day))) throw new Error('bad_copy_day');
+  return `${COPY_PREFIX}${day}${encrypted ? '.enc.gz' : '.json.gz'}`;
+}
+
+// Files of the folder that are dated copies, newest day first.
+function pickCopies(files) {
+  return (files || []).map(f => {
+    const m = /^we-budget-copy-(\d{4}-\d{2}-\d{2})\.(json|enc)\.gz$/.exec(f.name || '');
+    return m ? { id: f.id, day: m[1], encrypted: m[2] === 'enc', modifiedTime: f.modifiedTime || null } : null;
+  }).filter(Boolean).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+}
+
+module.exports = {
+  DRIVE_SCOPE, grantsDrive, isInsufficientScope, pendingSignIn, PLAIN_NAME, ENCRYPTED_NAME, pickMain, copyName, pickCopies
+};

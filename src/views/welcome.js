@@ -4,12 +4,13 @@ import { store } from '../store.js';
 import { t } from '../i18n.js';
 import { languageOptions } from '../i18n/languages.js';
 import { showToast } from '../toast.js';
-import { h, clear, icon, refreshIcons, lang, moneyInput, selectEl, pickFile } from '../ui.js';
+import { h, clear, icon, refreshIcons, lang, moneyInput, selectEl } from '../ui.js';
 import { todayKey, isDayKey } from '../dates.js';
 import { buildDemo } from '../demo.js';
 import { navigate } from '../router.js';
 import { sync, signIn, cancelSignIn } from '../cloud.js';
 import { hasAnyData } from '../model.js';
+import { restoreFromFile } from './restore.js';
 
 function accountLine(removable, onRemove) {
   const name = h('input', { type: 'text', placeholder: t('welcome-account-name') });
@@ -83,17 +84,7 @@ export function renderWelcome(root) {
     h('p', { class: 'setting-hint' }, t('welcome-restore-hint')),
     h('button', {
       type: 'button', class: 'btn btn-secondary', onclick: async () => {
-        const file = await pickFile('.json,application/json');
-        if (!file) return;
-        try {
-          const parsed = JSON.parse(file.text);
-          if (!parsed || !Array.isArray(parsed.entries) || !parsed.settings) throw new Error('shape');
-          store.replaceAll(parsed, { source: 'restore' });
-          store.generate();
-          navigate('month');
-        } catch (e) {
-          showToast(t('err-file'), { type: 'error' });
-        }
+        if (await restoreFromFile()) navigate('month');
       }
     }, icon('folder-open'), t('welcome-restore-btn')));
 

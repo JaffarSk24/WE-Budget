@@ -199,6 +199,22 @@ export function pickMain(files) {
   };
 }
 
+// Dated copies of the budget, one a day (same names and rule as in
+// main/cloud-utils.cjs).
+const COPY_PREFIX = 'we-budget-copy-';
+
+export function copyName(day, encrypted) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day))) throw new Error('bad_copy_day');
+  return `${COPY_PREFIX}${day}${encrypted ? '.enc.gz' : '.json.gz'}`;
+}
+
+export function pickCopies(files) {
+  return (files || []).map(f => {
+    const m = /^we-budget-copy-(\d{4}-\d{2}-\d{2})\.(json|enc)\.gz$/.exec(f.name || '');
+    return m ? { id: f.id, day: m[1], encrypted: m[2] === 'enc', modifiedTime: f.modifiedTime || null } : null;
+  }).filter(Boolean).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+}
+
 async function gzip(text) {
   const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -354,6 +370,13 @@ export function createWebCloud() {
       });
     },
 
+    copies() {
+      return guard(async () => {
+        const res = await api(`${DRIVE}/files?spaces=appDataFolder&q=trashed%3Dfalse&pageSize=200&fields=files(id,name,modifiedTime)`);
+        return { copies: pickCopies((await res.json()).files) };
+      });
+    },
+
     download(fileId) {
       return guard(async () => {
         const meta = await (await api(`${DRIVE}/files/${fileId}?fields=id,version`)).json();
@@ -366,12 +389,13 @@ export function createWebCloud() {
 
     // `encrypted`: the content is an encryption envelope. Writing over a
     // file also sets its name, so switching encryption renames the one file.
-    upload(content, fileId = null, encrypted = false) {
+    // `copyDay`: the content is that day's dated copy, not the budget file.
+    upload(content, fileId = null, encrypted = false, copyDay = null) {
       return guard(async () => {
         if (typeof content !== 'string' || !content) throw new Error('empty_upload');
         JSON.parse(content);
         const body = await gzip(content);
-        const name = encrypted ? ENCRYPTED_NAME : PLAIN_NAME;
+        const name = copyDay ? copyName(copyDay, encrypted) : encrypted ? ENCRYPTED_NAME : PLAIN_NAME;
         const multipart = (metadata) => {
           const boundary = 'we-budget-' + randomState();
           return {

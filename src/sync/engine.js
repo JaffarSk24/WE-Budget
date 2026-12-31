@@ -37,6 +37,15 @@
 //     like any other (look at the cloud, merge, write over the file seen);
 //     a switch renames the same file, so there is never a second copy.
 
+//
+// Dated copies. After an upload the same content is also stored as the copy
+// of that day (one file a day, the last upload of the day wins), so a mistake
+// noticed later can be undone from any device. The latest COPIES_TO_KEEP days
+// stay. Copies are sealed exactly like the budget; when the sealing changes
+// (switched on or off, a new password), the older ones go: plain copies next
+// to an encrypted budget would give it away, and copies under an old password
+// could not be opened. Trouble with a copy never fails the sync itself.
+
 import { COLLECTIONS } from '../model.js';
 
 // Anything recorded here, deletions included: a reset is work too.
@@ -47,6 +56,8 @@ import { mergeBudgets } from './merge.js';
 import { hashString } from './hash.js';
 import { envelopeOf, encryptText, decryptEnvelope, unlockEnvelope, keyFromPassword, MIN_PASSWORD } from './crypto.js';
 import { Vault } from './vault.js';
+
+export const COPIES_TO_KEEP = 14;
 
 // 'renew': the web app's hour of access is over; a tap renews it.
 // 'locked': the cloud file is encrypted and this device has no key for it.
@@ -150,6 +161,8 @@ export class SyncEngine {
       reauthReason: pending ? pending.reason || 'expired' : null,
       email: status.email || (pending && pending.email) || '',
       lastSyncAt: (saved && saved.lastSyncAt) || null,
+      // Known at once: without a connection no sync comes to tell.
+      pending: Boolean(this.loggedIn && saved && saved.fileId && hasRecords(this.store.data) && (this.isDirty(saved) || this.modeChangePending(saved))),
       encrypted: Boolean(saved && saved.encrypted),
       turningOff: Boolean(saved && saved.intent === 'decrypt'),
       keyStored: this.vault.stored
@@ -191,7 +204,7 @@ export class SyncEngine {
     await this.bridge.logout();
     await this.bridge.setState({
       fileId: null, version: null, remoteHash: null, localHash: null, lastSyncAt: null,
-      encrypted: null, remoteSalt: null, remoteIterations: null, intent: null
+      encrypted: null, remoteSalt: null, remoteIterations: null, intent: null, copyDay: null, copyId: null
     });
     await this.vault.forget();
     this.loggedIn = false;
@@ -277,6 +290,7 @@ export class SyncEngine {
     const content = entry ? await encryptText(text, entry) : text;
     const up = await this.call('upload', content, fileId, Boolean(entry));
     const hash = hashString(text);
+    const before = await this.bridge.getState();
     await this.remember({
       // What went up, not what is here now: an edit made during the upload
       // is still to be sent.
@@ -288,7 +302,69 @@ export class SyncEngine {
     // Off for the account now: no key is kept for a file that is not there.
     if (!entry) await this.vault.forget();
     this.setState({ encrypted: Boolean(entry), keyStored: this.vault.stored });
+    const resealed = Boolean(before && before.fileId) && ((before.remoteSalt || null) !== (entry ? entry.salt : null));
+    await this.saveCopy(content, Boolean(entry), resealed);
     return up;
+  }
+
+  // ---------- dated copies ----------
+
+  async saveCopy(content, encrypted, resealed) {
+    if (typeof this.bridge.copies !== 'function') return;
+    try {
+      const day = this.store.today();
+      const saved = await this.bridge.getState();
+      let fileId = !resealed && saved.copyDay === day ? saved.copyId || null : null;
+      if (!fileId) {
+        const { copies } = await this.call('copies');
+        const same = copies.find(c => c.day === day);
+        fileId = same ? same.id : null;
+        const others = copies.filter(c => c !== same);
+        const stale = others.filter(c => resealed || c.encrypted !== encrypted);
+        const old = others.filter(c => !stale.includes(c)).slice(COPIES_TO_KEEP - 1);
+        const gone = [...stale, ...old].map(c => c.id);
+        if (gone.length) await this.call('remove', gone);
+      }
+      const up = await this.call('upload', content, fileId, encrypted, day);
+      await this.bridge.setState({ copyDay: day, copyId: up.fileId });
+    } catch (e) {
+      console.error('The dated copy was not stored', e);
+    }
+  }
+
+  // What can be restored from the cloud: the budget there now and the dated
+  // copies. Reads only.
+  async cloudVersions() {
+    if (!this.loggedIn) return { ok: false, error: 'off' };
+    try {
+      const meta = await this.call('meta');
+      const list = typeof this.bridge.copies === 'function' ? (await this.call('copies')).copies : [];
+      return {
+        ok: true,
+        current: meta.exists ? { id: meta.fileId, modifiedTime: meta.modifiedTime || null } : null,
+        copies: list
+      };
+    } catch (e) {
+      return { ok: false, error: e.code || e.message, offline: Boolean(e.offline), renew: Boolean(e.renew) };
+    }
+  }
+
+  // The budget text of one of them.
+  async readVersion(id) {
+    try {
+      await this.vault.load();
+      return { ok: true, text: (await this.readFile(id)).text };
+    } catch (e) {
+      return { ok: false, error: e.locked ? 'locked' : e.code || e.message, offline: Boolean(e.offline), renew: Boolean(e.renew) };
+    }
+  }
+
+  // The local file was damaged and a copy took its place: nothing this
+  // device remembers about the cloud holds for it, so the next sync merges
+  // the two record by record.
+  async forgetSeen() {
+    await this.settle();
+    await this.remember({ remoteHash: null, localHash: null });
   }
 
   // Downloads a cloud file and opens it. Returns the budget text and, for an

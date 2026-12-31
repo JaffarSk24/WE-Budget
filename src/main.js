@@ -31,6 +31,7 @@ import { todayKey } from './dates.js';
 import { hasAnyData } from './model.js';
 import { setNavigator } from './router.js';
 import { sync, initSyncStatus, initSyncBanner } from './cloud.js';
+import { initLoadErrorBanner } from './views/restore.js';
 import { initUpdates, onUpdateChange } from './updates.js';
 import { initReminders, onReminderChange } from './reminder-sync.js';
 import { initNotifications } from './notify.js';
@@ -141,11 +142,6 @@ function openQuickLink() {
   openQuickEntry(initial);
 }
 
-function showLoadError() {
-  if (!store.loadError) return;
-  document.body.prepend(h('div', { class: 'banner banner-danger global-banner', role: 'alert' }, t('load-error')));
-}
-
 // Templates fill the plan up to the horizon; on a new day the horizon may
 // move and overdue rows change, so regenerate and redraw.
 function checkDay() {
@@ -223,7 +219,7 @@ function start() {
 
   initModalKeys();
   initKeys();
-  showLoadError();
+  if (!phone) initLoadErrorBanner(document.getElementById('load-error-banner'));
   initSyncStatus(document.getElementById('sync-status'));
   initSyncBanner(document.getElementById('sync-banner'));
   initUpdates(document.getElementById('update-banner'));

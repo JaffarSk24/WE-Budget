@@ -4,6 +4,7 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 const cloud = require('./main/cloud.cjs');
 const updater = require('./main/updater.cjs');
+const { listBackups, parseBackupName } = require('./main/backups.cjs');
 
 let viteProcess = null;
 let mainWindow = null;
@@ -62,6 +63,7 @@ function makeDailyBackup() {
     fs.mkdirSync(backupsDir(), { recursive: true });
     const dest = path.join(backupsDir(), `we-budget-data-${localDayStamp()}.json`);
     if (fs.existsSync(dest)) return;
+    if (!isJson(fs.readFileSync(src, 'utf8'))) return; // kept as a damaged file instead
     fs.copyFileSync(src, dest);
     const daily = fs.readdirSync(backupsDir())
       .filter(f => /^we-budget-data-\d{4}-\d{2}-\d{2}\.json$/.test(f))
@@ -155,6 +157,25 @@ function initStorageIpc() {
     }
   });
 
+  // The copies to restore from, and one of them read. Only names of copies
+  // are accepted: the page cannot ask for any other file.
+  ipcMain.handle('storage:list-backups', () => {
+    try {
+      return listBackups(fs.readdirSync(backupsDir()));
+    } catch (e) {
+      return [];
+    }
+  });
+  ipcMain.handle('storage:read-backup', (_event, name) => {
+    const backup = parseBackupName(name);
+    if (!backup) return null;
+    try {
+      return fs.readFileSync(path.join(backupsDir(), backup.name), 'utf8');
+    } catch (e) {
+      return null;
+    }
+  });
+
   ipcMain.handle('storage:open-backups', async () => {
     fs.mkdirSync(backupsDir(), { recursive: true });
     await shell.openPath(backupsDir());
@@ -174,7 +195,8 @@ function initCloudIpc() {
   ipcMain.handle('cloud:set-state', (_e, patch) => cloud.setState(patch || {}));
   ipcMain.handle('cloud:meta', () => cloud.meta());
   ipcMain.handle('cloud:download', (_e, fileId) => cloud.download(fileId));
-  ipcMain.handle('cloud:upload', (_e, content, fileId, encrypted) => cloud.upload(content, fileId, encrypted === true));
+  ipcMain.handle('cloud:upload', (_e, content, fileId, encrypted, copyDay) => cloud.upload(content, fileId, encrypted === true, copyDay));
+  ipcMain.handle('cloud:copies', () => cloud.copies());
   ipcMain.handle('cloud:get-key', () => cloud.getKey());
   ipcMain.handle('cloud:set-key', (_e, value) => cloud.setKey(value));
   ipcMain.handle('cloud:forget-key', () => cloud.forgetKey());
