@@ -405,11 +405,12 @@ export function renderMonth(root) {
       tagFilter,
       h('label', { class: 'checkbox-row' }, cancelledToggle, h('span', {}, t('show-cancelled'))),
       h('div', { class: 'spacer' }),
-      h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => openAllocationModal() }, icon('split'), t('alloc-open')),
-      h('button', {
-        type: 'button', class: 'btn btn-primary',
-        onclick: () => openEntryModal(null, { date: isCurrent ? today : firstDayOfMonth(month), accountId: state.accountId || null })
-      }, icon('plus'), t('entry-add'))),
+      h('div', { class: 'header-actions' },
+        h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => openAllocationModal() }, icon('split'), t('alloc-open')),
+        h('button', {
+          type: 'button', class: 'btn btn-primary',
+          onclick: () => openEntryModal(null, { date: isCurrent ? today : firstDayOfMonth(month), accountId: state.accountId || null })
+        }, icon('plus'), t('entry-add')))),
     calendarOn() ? calendarBody(month, today) : h('div', { class: 'table-scroll' }, table)
   ));
 

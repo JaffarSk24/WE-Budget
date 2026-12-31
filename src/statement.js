@@ -75,9 +75,9 @@ export function openStatementImport({ accountId = null } = {}) {
   // ---------- step 1: account and file ----------
 
   function stepFile() {
-    const account = selectEl(tops.map(a => ({ value: a.id, label: a.name })), state.accountId);
+    const account = selectEl(tops.map(a => ({ value: a.id, label: a.name })), state.accountId, { 'aria-label': t('field-account') });
     account.addEventListener('change', () => { state.accountId = account.value; });
-    const input = h('input', { type: 'file', accept: '.csv,.txt,text/csv', class: 'visually-hidden', tabindex: '-1' });
+    const input = h('input', { type: 'file', accept: '.csv,.txt,text/csv', class: 'visually-hidden', tabindex: '-1', 'aria-hidden': 'true' });
     const name = h('span', { class: 'import-file-name muted' }, state.file ? state.file.name : t('import-no-file'));
     input.addEventListener('change', async () => {
       const file = input.files && input.files[0];
@@ -169,7 +169,7 @@ export function openStatementImport({ accountId = null } = {}) {
     };
 
     const selects = MAPPING_FIELDS.map(f => {
-      const sel = selectEl(columnOptions, String(state.mapping[f] ?? -1));
+      const sel = selectEl(columnOptions, String(state.mapping[f] ?? -1), { 'aria-label': t(`import-col-${f}`) });
       sel.addEventListener('change', () => {
         state.mapping = { ...state.mapping, [f]: Number(sel.value) };
         // A single amount column and separate debit / credit columns

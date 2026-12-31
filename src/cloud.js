@@ -124,6 +124,7 @@ export function initSyncStatus(el) {
     clear(el);
     el.hidden = !text;
     if (!text) return;
+    el.title = text;
     el.className = `sync-status sync-${sync.state.status}`;
     el.append(icon(STATUS_ICON[sync.state.status] || 'cloud'), h('span', {}, text));
     refreshIcons();

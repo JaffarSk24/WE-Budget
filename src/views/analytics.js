@@ -52,7 +52,7 @@ function catLabel(id) {
 }
 
 function tile(label, value, sub, cls = '') {
-  return h('div', { class: `stat-card kpi ${cls}` },
+  return h('div', { class: `card stat-card kpi ${cls}` },
     h('div', { class: 'stat-header' }, h('span', {}, label)),
     h('div', { class: 'stat-value' }, value),
     sub ? h('div', { class: 'stat-desc' }, sub) : null);

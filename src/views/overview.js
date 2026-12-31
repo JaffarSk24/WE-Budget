@@ -19,7 +19,7 @@ import { navigate } from '../router.js';
 let chart = null;
 
 function kpi(label, value, sub, cls = '', extra = null) {
-  return h('div', { class: `stat-card kpi ${cls}` },
+  return h('div', { class: `card stat-card kpi ${cls}` },
     h('div', { class: 'stat-header' }, h('span', {}, label)),
     h('div', { class: 'stat-value' }, value),
     sub ? h('div', { class: 'stat-desc' }, sub) : null,
